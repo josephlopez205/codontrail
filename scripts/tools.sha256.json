@@ -1,0 +1,10 @@
+{
+  "fasttree/fasttree-simd.wasm": "c61110feebb517295a40ebb5f9e74d4608b6b6cbd8d594f24f7d2032e46faee4",
+  "fasttree/fasttree.js": "71b17674e9bc5af3a945115065388755f99a1db8121c80863605ca6bc9df063a",
+  "fasttree/fasttree.wasm": "238b311b2aa690a9c1dae9c6b8412cefdda6bbcbc560683dac987912d8e1ca48",
+  "hyphy/hyphy.data": "f5e5068ca3be506990c3282cca7c654e50239fe77fedab46028a0f067ddb7325",
+  "hyphy/hyphy.js": "ea0d15cda243b45b89b7bfe81c1fb2322168e6bf2806a9f32568f198d6adde8c",
+  "hyphy/hyphy.wasm": "576cba3f79e7fdfb5caedd9fa10e9ebdfa4bfb3064d54d5bf53c664698f4e929",
+  "kalign/kalign.js": "77365bcfecdb8ba831c1c8b75f55bcfd4872819db39a81dc77c2764b3abfc357",
+  "kalign/kalign.wasm": "3bcf37e3483df948e4b23db24dfef2730eb242270d8a866e3cfea5ed85662236"
+}

@@ -44,6 +44,8 @@ Vercel limits unstreamed responses to 4.5 MB. `hyphy.data` is slightly larger, s
 | Kalign | 4.0.0 | Apache 2.0 | biowasm CDN |
 | FastTree | 2.2.0 | GPL 2 or later | biowasm CDN |
 
+These files must stay byte for byte the same. `hyphy.data` is read by position, and Git's line-ending conversion breaks it: the test then stops with "Expression appears to be incomplete". `.gitattributes` turns the conversion off, and every build compares the files with `scripts/tools.sha256.json`. After updating a program, update its hash there.
+
 FastTree is GPL. It runs as a separate program, and its license and source code are served beside it. Keep both there when updating it.
 
 ## How results were checked

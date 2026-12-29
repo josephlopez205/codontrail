@@ -6,7 +6,7 @@ import { caveats, exportZip, findings } from "../core/exports";
 import { parseMeme, type Site } from "../core/meme";
 import { isPristineExample, savedExampleResult } from "../core/start";
 import { useStore } from "../core/store";
-import { parseNewick, tips, type Match } from "../core/tree";
+import { hasLengths, hasSupport, parseNewick, tips, type Match, type Node } from "../core/tree";
 import { StepFoot, useRun } from "../pages/Analyze";
 import { go } from "../router";
 import { AlignmentGrid } from "../ui/AlignmentGrid";
@@ -51,11 +51,20 @@ export function TreeStep() {
           <td>{m.state === "suggested" && <button className="btn" onClick={() => approve([m])}>Approve</button>} {m.state !== "approved" && <button className="btn quiet" onClick={() => remove([m])}>Remove from tree</button>}</td></tr>)}
         {state.lonely.map((r) => <tr key={r.id}><td className="muted" data-l="In the tree">Not in the tree</td><td className="mono" data-l="In the alignment">{r.name}</td><td data-l="Difference"><span className="tag stop">Only in the alignment</span></td><td><button className="btn" disabled={rows.length <= 3} onClick={() => edit("tree", `Left ${r.name} out of the test. It isn't in the tree.`, (d) => ({ dropped: [...d.dropped, r.id], result: null }))}>Leave out of the test</button></td></tr>)}
       </tbody></table></div></section>}
-    {shown && <section className="panel"><TreeView root={shown} nameOf={nameOf} /></section>}
-    {doc.tree && <div className="row"><FileButton label="Use another tree file" accept={TREE} onFile={upload} />{doc.treeSource !== "fasttree" && (run.busy ? <button className="btn" onClick={run.stop}>Cancel</button> : <button className="btn quiet" onClick={build}>Build one from the alignment instead</button>)}</div>}
-    <Why title="Does the tree have to be perfect?"><p>No, but a badly wrong tree can create false signals. If a published species tree exists for your group, use it. Branch lengths don't matter, because the test estimates its own.</p></Why>
+    {shown && <section className="panel"><TreeView root={shown} nameOf={nameOf} unit={doc.treeSource === "fasttree" ? "substitutions per site" : "branch length"} /><TreeNotes root={shown} built={doc.treeSource === "fasttree"} /></section>}
+    {doc.tree && <div className="row"><FileButton label="Use another tree file" accept={TREE} onFile={upload} />{(doc.treeSource !== "fasttree" || (shown && tips(shown).length > 3 && !hasSupport(shown))) && (run.busy ? <button className="btn" onClick={run.stop}>Cancel</button> : <button className="btn quiet" onClick={build}>{doc.treeSource === "fasttree" ? "Build it again with support values" : "Build one from the alignment instead"}</button>)}</div>}
+    <Why title="Does the tree have to be perfect?"><p>No, but a badly wrong tree can create false signals. If a published species tree exists for your group, use it. Branch lengths don't matter, because the test estimates its own. Support values aren't used either: the test takes the branching order as given, so check weakly supported splits yourself.</p></Why>
     <StepFoot back="review" next={{ label: "Continue to the test", to: "test" }} blocked={!doc.tree ? "Add or build a tree first." : state.ready ? null : `Settle ${plural(open, "name")} first.`} />
   </>;
+}
+
+function TreeNotes({ root, built }: { root: Node; built: boolean }) {
+  const s = hasSupport(root), l = hasLengths(root);
+  return <div className="tree-notes small muted">
+    {s && <p>{built ? "Numbers at the splits are support values from FastTree, from 0 to 1. Higher is better supported. Treat a group below about 0.8 as uncertain." : "Numbers at the splits come from your tree file. They are usually support values."}</p>}
+    {!s && !built && <p>{l ? "This tree file has no support values." : "This tree file gives only the branching order, without support values or branch lengths."} To see them, build a tree from the alignment.</p>}
+    {built && <p>The tree has no root, so the split on the far left isn't necessarily the oldest.</p>}
+  </div>;
 }
 
 /* Rough seconds per site pattern and branch, measured in Chrome on the two test datasets. */

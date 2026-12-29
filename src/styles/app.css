@@ -101,8 +101,9 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2);
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-4); }
 .facts dt { color: var(--ink-muted); font-size: 14px; } .facts dd { font: 700 22px/28px var(--font-sign); }
 .hero-action { justify-items: center; padding-block: var(--space-8); }
-.recipe { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); justify-content: center; }
-.recipe li:not(:last-child)::after { content: "→"; margin-left: 20px; margin-right: -20px; color: var(--ink-muted); }
+.recipe { list-style: none; padding: 0; margin-bottom: var(--space-4); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 48px; width: 100%; max-width: 820px; }
+.recipe li { position: relative; max-width: none; text-align: center; } .recipe strong { display: block; }
+.recipe li:not(:last-child)::after { content: "→"; position: absolute; top: 0; left: 100%; width: 48px; color: var(--ink-muted); }
 progress { appearance: none; border: 0; height: 10px; width: 100%; border-radius: 5px; overflow: hidden; background: var(--sunken); }
 progress::-webkit-progress-bar { background: var(--sunken); } progress::-webkit-progress-value { background: var(--forest); transition: width .4s; } progress::-moz-progress-bar { background: var(--forest); }
 progress:indeterminate { background: linear-gradient(90deg, var(--forest) 0 0) 0 0 / 30% 100% no-repeat var(--sunken); animation: slide 1.4s ease-in-out infinite alternate; }
@@ -138,6 +139,7 @@ tr.on td { background: var(--blaze); color: var(--on-blaze); }
 .tip { position: absolute; transform: translate(-50%, calc(-100% - 12px)); background: var(--ink); color: var(--paper); padding: 6px 10px; border-radius: var(--radius-md); font-size: 14px; line-height: 20px; pointer-events: none; white-space: nowrap; }
 .site-card { padding: 12px 16px; background: var(--forest-soft); border-radius: var(--radius-md); max-width: none; width: 100%; }
 .tree-box { overflow: auto; max-height: 520px; } .tree-box svg { width: 100%; max-width: 900px; font: 500 14px var(--font-mono); } .tree-box path { fill: none; stroke: var(--forest); stroke-width: 2; stroke-linecap: square; } .tree-box text { fill: var(--ink); }
+.tree-box .support { font-size: 12px; fill: var(--ink-muted); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; } .tree-box .scale { stroke: var(--ink-muted); } .tree-box .scale-text { font: 400 13px var(--font-text); fill: var(--ink-muted); }
 
 .page { max-width: 832px; display: grid; gap: var(--space-4); justify-items: start; padding-block: var(--space-8); grid-template-columns: minmax(0, 1fr); }
 .page.guide h1 { font-size: 44px; line-height: 46px; } .lead { font-size: 19px; line-height: 29px; }
@@ -157,7 +159,7 @@ tr.on td { background: var(--blaze); color: var(--on-blaze); }
   .panel, .report article { padding: var(--space-4); }
   .page.guide h1 { font-size: 36px; line-height: 40px; }
   .sign nav { gap: var(--space-4); }
-  .recipe { flex-direction: column; align-items: center; } .recipe li::after { display: none; }
+  .recipe { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-3); } .recipe li::after { display: none; }
   .names thead { display: none; } .names tr { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); } .names td { border: 0; padding: 0; } .names td[data-l]::before { content: attr(data-l) ": "; color: var(--ink-muted); font: 400 14px var(--font-text); }
 }
 @media print {

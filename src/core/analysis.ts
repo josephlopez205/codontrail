@@ -53,9 +53,9 @@ export function treeState(d: Doc): TreeState {
   return { matches, lonely, ready, node: kept, newick: kept && toNewick(kept, (l) => ids.get(l)!.id) };
 }
 /** The same tree with readable names, for export and display. */
-export function namedNewick(d: Doc): string {
+export function namedNewick(d: Doc, withSupport = false): string {
   const s = treeState(d), names = new Map(s.matches.filter((m) => m.row).map((m) => [m.tip, m.row!.name]));
-  return s.node ? toNewick(s.node, (l) => names.get(l) ?? l) + "\n" : "";
+  return s.node ? toNewick(s.node, (l) => names.get(l) ?? l, withSupport) + "\n" : "";
 }
 
 /** The furthest step the user may open. */

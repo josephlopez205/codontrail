@@ -55,6 +55,8 @@ export function exportZip(d: Doc, log: LogEntry[]) {
   const tree = namedNewick(d);
   if (tree) {
     files["tree.nwk"] = tree;
+    const full = namedNewick(d, true);
+    if (full !== tree) files["tree_with_support.nwk"] = full;
     files["run_with_hyphy.txt"] = `To run the same test with HyPhy on a computer or server:\r\n\r\n1. Install HyPhy: https://hyphy.org/installation/\r\n2. Open a terminal in this folder and run:\r\n\r\n${command(d)}\r\n\r\n3. In CodonTrail, choose "Open a saved result" and pick meme.json.\r\n`;
   }
   if (d.result) { files["meme.json"] = d.result.json; files["sites.csv"] = sitesCsv(d.result.parsed.sites, d.threshold, d.masked); }

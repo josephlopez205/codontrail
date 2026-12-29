@@ -3,7 +3,7 @@ import { activeRows, openIssues, regionKey, resetAlignment, resetResult, undecid
 import type { Fix, Issue } from "../core/checks";
 import { CODES, getCode } from "../core/codes";
 import { alignCodons, Cancelled } from "../core/engine";
-import { divergence } from "../core/align";
+import { divergence, GAP, type Row } from "../core/align";
 import { exampleInput, fromFasta, fromResult, trimLog } from "../core/start";
 import { useStore } from "../core/store";
 import { parseNewick, tips } from "../core/tree";
@@ -15,6 +15,8 @@ import { FileButton, Notice, plural, StepHead, Why } from "../ui/bits";
 const FASTA = ".fa,.fasta,.fas,.fna,.ffn,.cds,.txt,.seq", TREE = ".nwk,.newick,.tree,.tre,.treefile,.nex,.txt";
 const read = async (f: File) => { if (f.size > 50e6) throw new Error("This file is larger than 50 MB. CodonTrail works on one gene at a time."); return f.text(); };
 const message = (e: unknown) => (e instanceof Error ? e.message : "This file could not be read.");
+
+const gapless = (rows: Row[]) => rows.every((r) => !r.codons.includes(GAP));
 
 export function ImportStep() {
   const { doc, start, edit, clear } = useStore();
@@ -95,15 +97,17 @@ export function AlignStep() {
   const { doc, edit } = useStore(), run = useRun(), seqs = working(doc), [selected, setSelected] = useState<number | null>(null);
   const align = async () => {
     const r = alignCodons(seqs, doc.codeId); run.begin(r.cancel);
-    try { const rows = await r.result; edit("align", `Aligned ${rows.length} sequences as codons with Kalign 4.0.0. The alignment has ${rows[0].codons.length} sites.`, (d) => withAlignment(d, rows)); }
+    try { const rows = await r.result; edit("align", `Aligned ${rows.length} sequences as codons with Kalign 4.0.0. The alignment has ${rows[0].codons.length} sites${gapless(rows) ? " and needed no gaps" : ""}.`, (d) => withAlignment(d, rows)); }
     catch (e) { if (!(e instanceof Cancelled)) run.setError(message(e)); } finally { run.end(); }
   };
   return <>
-    <StepHead title={doc.rows ? "Your codons are lined up" : "Line up the codons"}>{doc.rows ? "Every original base is still there. Only gaps were added." : "Each column should hold the same position of the gene in every species."}</StepHead>
+    <StepHead title={doc.rows ? "Your codons are lined up" : "Line up the codons"}>{doc.rows ? (gapless(activeRows(doc)) ? `No gaps were needed. All ${activeRows(doc).length} sequences are ${doc.rows[0].codons.length} codons long and line up from end to end.` : "Every original base is still there. Only gaps were added.") : "Each column should hold the same position of the gene in every species."}</StepHead>
     {run.error && <Notice level="stop" live title="The alignment didn't finish"><p>{run.error} Your sequences are unchanged, so you can try again.</p></Notice>}
     {doc.rows ? <section className="panel"><AlignmentGrid rows={activeRows(doc)} codeId={doc.codeId} masked={new Set(doc.masked)} regions={doc.regions} selected={selected} onSelect={setSelected} /></section>
-      : <section className="panel hero-action"><ol className="recipe"><li><strong>Translate</strong> each sequence into protein</li><li><strong>Align</strong> the proteins with Kalign</li><li><strong>Put back</strong> your original codons</li></ol>
+      : <section className="panel hero-action"><ol className="recipe"><li><strong>Translate</strong>each sequence into protein</li><li><strong>Align</strong>the proteins with Kalign</li><li><strong>Put back</strong>your original codons</li></ol>
         {run.busy ? <><progress aria-label="Aligning" /><p role="status">Aligning {seqs.length} sequences…</p><button className="btn" onClick={run.stop}>Cancel</button></> : <button className="btn primary big" onClick={align}>Align {seqs.length} sequences</button>}</section>}
+    {doc.rows && gapless(activeRows(doc)) && <Why title="Is it right to have no gaps?"><p>A gap marks a place where some species gained or lost codons. If none did, there is nothing to mark. Equal lengths alone don't prove the match, so the next step also flags stretches where few sequences agree.</p>
+      {doc.example && <p>These lysozymes cover only the finished protein, without the signal peptide or the stop codon, so all seven start and end at the same place. Any two share at least 82% of their amino acids. Slide one along by one to three codons and that drops to 10% or less.</p>}</Why>}
     <Why title="Why go through protein?"><p>Proteins change more slowly than DNA, so they line up more reliably. It also keeps codons whole: a gap is always three bases wide, which the selection test requires.</p></Why>
     <StepFoot back="check" next={doc.rows ? { label: "Review the alignment", to: "review" } : undefined} />
   </>;

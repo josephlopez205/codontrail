@@ -5,7 +5,7 @@ import { check, trimFinalStops } from "../src/core/checks";
 import { CODES, getCode, translate, translateCodon } from "../src/core/codes";
 import { parseFasta, prepare, safeName, type Seq } from "../src/core/fasta";
 import { parseMeme, readProgress } from "../src/core/meme";
-import { matchNames, parseNewick, prune, tips, toNewick } from "../src/core/tree";
+import { hasLengths, hasSupport, matchNames, parseNewick, prune, tips, toNewick } from "../src/core/tree";
 
 const lysozyme = () => prepare(parseFasta(readFileSync("public/example/lysozyme.fasta", "utf8"))).seqs;
 const levels = (seqs: Seq[], code = 1) => check(seqs, code).filter((i) => i.level === "stop").map((i) => i.key.split(":")[0]);
@@ -119,6 +119,8 @@ describe("tree", () => {
     const t = parseNewick("((A:0.1,'B b':2e-1)95:0.3 #1,C[x]{FG}:1,D #1);");
     expect(tips(t).map((x) => x.label)).toEqual(["A", "B b", "C", "D"]);
     expect(toNewick(t, (l) => l.replace(" ", "_"))).toBe("((A:0.1,B_b:0.2):0.3,C:1,D);");
+    expect(toNewick(t, (l) => l.replace(" ", "_"), true)).toBe("((A:0.1,B_b:0.2)95:0.3,C:1,D);");
+    expect([hasSupport(t), hasSupport(parseNewick("((A,B)Clade,C,D);")), hasLengths(t), hasLengths(parseNewick("(A:1,(B:1,C:2):0);"))]).toEqual([true, false, false, true]);
     for (const bad of ["A,B", "((A,B);", "(A,,B);", "(A:x,B);", "(A,B)) ,C;"]) expect(() => parseNewick(bad)).toThrow();
   });
   it("prunes and joins branches", () => expect(toNewick(prune(parseNewick("((A:1,B:1):2,C:1,D:1);"), (l) => l !== "B")!)).toBe("(A:3,C:1,D:1);"));

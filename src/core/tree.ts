@@ -72,11 +72,17 @@ export function parseNewick(text: string): Node {
 
 export const tips = (n: Node): Node[] => (n.children.length ? n.children.flatMap(tips) : [n]);
 
-/** Tip names come from `rename`; inner labels such as support values are dropped. */
-export function toNewick(root: Node, rename: (label: string) => string = (l) => l): string {
+/** The support value written at a split, such as 0.96, 98 or 98.2/100. */
+export const support = (n: Node): string | null => (n.children.length && /^\d+(\.\d+)?(\/\d+(\.\d+)?)*$/.test(n.label) ? n.label : null);
+export const hasSupport = (n: Node): boolean => n.children.some((c) => support(c) !== null || hasSupport(c));
+export const hasLengths = (n: Node): boolean => n.children.every((c) => c.length !== null && hasLengths(c));
+
+/** Tip names come from `rename`. Inner labels are dropped, because HyPhy reads them as names, unless support is asked for. */
+export function toNewick(root: Node, rename: (label: string) => string = (l) => l, withSupport = false): string {
+  const top = { ...root, length: null };
   const len = (n: Node) => (n.length === null ? "" : `:${Number(Math.max(0, n.length).toFixed(8))}`);
-  const go = (n: Node): string => (n.children.length ? `(${n.children.map(go).join(",")})` : rename(n.label)) + len(n);
-  return `${go({ ...root, length: null })};`;
+  const go = (n: Node): string => (n.children.length ? `(${n.children.map(go).join(",")})${withSupport && n !== top ? support(n) ?? "" : ""}` : rename(n.label)) + len(n);
+  return `${go(top)};`;
 }
 
 /** Keeps the chosen tips and joins the branches left behind. */

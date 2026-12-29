@@ -3,13 +3,16 @@ import { getCode, translate } from "./codes";
 import { parseFasta, toFasta, type Seq } from "./fasta";
 import { readProgress } from "./meme";
 
+/** Changes whenever a file in public/tools does. Set in vite.config.ts. */
+declare const __TOOLS__: string;
+
 export interface Run<T> { result: Promise<T>; cancel: () => void }
 export class Cancelled extends Error { constructor() { super("Cancelled"); } }
 interface Job { tool: "hyphy" | "kalign" | "fasttree"; args: string[]; files: Record<string, string>; outputs: string[] }
 
 /** Starts one program in its own worker, so the page stays responsive and Cancel always works. */
 function run(job: Job, onLine: (line: string) => void = () => {}): Run<Record<string, string | null>> {
-  const worker = new Worker("/tools/tool-worker.js");
+  const worker = new Worker(`/tools/tool-worker.js?v=${__TOOLS__}`);
   let cancel = () => {};
   const result = new Promise<Record<string, string | null>>((resolve, reject) => {
     const tail: string[] = [];
@@ -45,9 +48,9 @@ export function alignCodons(seqs: Seq[], codeId: number): Run<Row[]> {
 
 const idFasta = (rows: Row[]) => toFasta(rows.map((r) => ({ name: r.id, dna: r.codons.join("") })));
 
-/** Builds a tree whose tips are sequence ids. */
+/** Builds a tree whose tips are sequence ids. Inner labels are FastTree's SH-like support, from 0 to 1. */
 export const buildTree = (rows: Row[]): Run<string> =>
-  then(run({ tool: "fasttree", args: ["-nt", "-gtr", "-nosupport", "-out", "/out.nwk", "/in.fa"], files: { "/in.fa": idFasta(rows) }, outputs: ["/out.nwk"] }), (f) => f["/out.nwk"]!);
+  then(run({ tool: "fasttree", args: ["-nt", "-gtr", "-out", "/out.nwk", "/in.fa"], files: { "/in.fa": idFasta(rows) }, outputs: ["/out.nwk"] }), (f) => f["/out.nwk"]!);
 
 export function runMeme(rows: Row[], masked: ReadonlySet<number>, newick: string, codeId: number, threshold: number, onProgress: (done: number, total: number) => void): Run<string> {
   return then(run({

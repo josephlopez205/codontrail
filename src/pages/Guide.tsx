@@ -16,6 +16,7 @@ const PARTS: [string, string, React.ReactNode][] = [
     <p><strong>Mask</strong> removes whole codons from the test, for every species. Site numbers never change. You can undo it at any time.</p></>],
   ["tree", "The tree", <>
     <p>The tree tells the test who is related to whom. A published species tree is best. If you don't have one, CodonTrail builds one from your alignment with FastTree.</p>
+    <p>Numbers at the splits are <strong>support values</strong>. In a FastTree tree they run from 0 to 1, and higher is better. The test ignores them and trusts the branching order, so if a split that matters to you scores below about 0.8, compare the result with another plausible tree.</p>
     <p>The names in the tree must match your sequences. Only exact matches are accepted automatically. For the rest, you see what differs and decide.</p></>],
   ["result", "Reading the result", <>
     <p>Each dot in the plot is one codon site. <strong>Higher means stronger evidence.</strong> Dots above the dashed line are at or below your threshold.</p>

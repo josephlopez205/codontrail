@@ -4,12 +4,12 @@ self.onmessage = async (event) => {
   const { tool, args, files, outputs } = event.data;
   const post = (type, value) => self.postMessage({ type, ...value });
   try {
-    const base = new URL(tool + "/", self.location.href).href;
-    importScripts(base + tool + ".js");
+    const base = new URL(tool + "/", self.location.href).href, version = self.location.search;
+    importScripts(base + tool + ".js" + version);
     const log = (stream) => (line) => post("log", { stream, line: String(line) });
     let exitCode = 0;
     const module = await self.Module({
-      locateFile: (path) => base + path,
+      locateFile: (path) => base + path + version,
       print: log("out"),
       printErr: log("err"),
       noInitialRun: true,

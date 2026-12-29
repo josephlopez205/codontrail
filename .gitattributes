@@ -1,0 +1,3 @@
+# These files must stay byte for byte the same. hyphy.data is a bundle of scripts read by
+# position, so changing its line endings breaks the selection test.
+public/tools/** -text

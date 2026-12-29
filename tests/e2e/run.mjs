@@ -61,7 +61,7 @@ const journeys = {
   /* The example with FastTree and a full MEME run; compares with the saved result. */
   async example() {
     await page.goto(`${url}/analyze`); await title("Bring your sequences"); await click("Use the lysozyme example"); await title("Your sequences are in");
-    await click("Check the sequences"); await title("worth a look"); await click("Continue to alignment"); await click("Align 7 sequences"); await title("lined up");
+    await click("Check the sequences"); await title("worth a look"); await click("Continue to alignment"); await shot("0-align"); await click("Align 7 sequences"); await title("lined up"); assert.match(await text(), /No gaps were needed/); await shot("0-aligned");
     await click("Review the alignment"); await title("No doubtful regions"); await click("Continue to tree"); await title("Tree and sequences match"); await shot("1-tree");
     await click("Continue to the test"); await title("Which sites show"); await shot("2-test"); await click("Run the test"); await title("No site shows", 165_000); await shot("3-results");
     const fresh = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("codontrail", 1); r.onsuccess = () => setTimeout(() => { const g = r.result.transaction("saved").objectStore("saved").get("current"); g.onsuccess = () => ok(g.result.doc.result.parsed.sites.map((s) => s.p)); }, 900); }));
@@ -69,7 +69,9 @@ const journeys = {
     const worst = Math.max(...fresh.map((p, i) => Math.abs(p - saved[i]))); console.log("  largest p-value difference from the saved run:", worst.toFixed(5));
     assert.equal(fresh.length, 130); assert.ok(worst < 0.03);
     await click("Back"); await title("Which sites"); await click("Back"); await title("Tree and sequences match"); await click("Build one from the alignment instead");
-    await page.waitForFunction(() => /FastTree 2.2.0/.test(document.body.innerText) || document.querySelector(".log details")); await title("Tree and sequences match"); await shot("4-fasttree");
+    await page.waitForFunction(() => /FastTree 2.2.0/.test(document.body.innerText) || document.querySelector(".log details")); await title("Tree and sequences match"); await page.waitForSelector(".support"); await shot("4-fasttree");
+    assert.equal(await page.$$eval(".support", (s) => s.filter((t) => Number(t.textContent) >= 0 && Number(t.textContent) <= 1).length), 4); assert.match(await text(), /substitutions per site/);
+    await click("Continue to the test"); await click("Run the test"); await page.waitForFunction(() => /site pattern [3-9] of/.test(document.body.innerText) || document.querySelector(".notice.stop"), { timeout: 60_000 }); assert.equal(await page.$(".notice.stop"), null); await click("Cancel the test"); await title("Which sites");
   },
   /* Opening files made elsewhere, refusing the wrong ones, report and download. */
   async saved() {
