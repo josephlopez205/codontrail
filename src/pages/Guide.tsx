@@ -27,15 +27,24 @@ const PARTS: [string, string, React.ReactNode][] = [
   ["branches", "Testing branches", <>
     <p>The branch test asks a different question: did some species, or one of their ancestors, change the protein unusually fast? You can mark the branches that fit your question, or test all of them.</p>
     <dl className="terms"><div><dt>What is a branch?</dt><dd>A line in the tree. It stands for the changes between two splits, or on the way to one species. “Branch to cow and sheep” is the shared history of cow and sheep, before they separated. The beta-globin example shows three branches with evidence of selection.</dd></div>
+      <div><dt>Reading the tree</dt><dd>Thick orange branches with a number have evidence of selection. Longer branches carry more DNA changes. Dotted lines only lead to the names. Select a branch to shade the species beyond it. The left edge is not necessarily the oldest point.</dd></div>
       <div><dt>Choose before you look</dt><dd>Decide from your biological question, such as a change of diet or habitat. If you run the test, see an interesting branch and then test only that one, its p-value is no longer reliable. CodonTrail keeps every run and reports them all.</dd></div>
       <div><dt>Corrected p</dt><dd>Testing many branches produces more chance findings, so p-values are corrected (Holm-Bonferroni). Testing 3 branches instead of 30 makes a real signal easier to find.</dd></div>
       <div><dt>Highest dN/dS</dt><dd>The rate of protein-altering changes compared with silent ones, for the fastest group of sites on that branch. Values above 1 are only a hint. Short branches often show “&gt;1000” because they have almost no silent changes.</dd></div></dl></>],
+  ["recombination", "Recombination", <>
+    <p>Recombination joins pieces of DNA with different histories. One tree then no longer fits the whole gene, and both tests can report false signals. It matters most for viruses, bacteria and immune genes. The Test step can check for it with GARD, which compares trees along the gene.</p>
+    <dl className="terms"><div><dt>No sign was found</dt><dd>One tree fits the gene well. Short or very similar sequences can still hide recombination.</dd></div>
+      <div><dt>No clear sign was found</dt><dd>The gene falls into sections, but the same tree fits them all. Usually one part simply changes faster than another.</dd></div>
+      <div><dt>Different histories</dt><dd>Sections have clearly different trees. Look at the alignment around the place named first, because a misalignment looks the same. Then, on the Results step, test each section with its own tree and see which sites stay.</dd></div></dl></>],
   ["hold", "Does the result hold up?", <>
-    <p>A site can reach the threshold because of selection, or because of a choice made on the way, such as the tree or a doubtful stretch of alignment. On the Results step you can run the same test again with one of those changed.</p>
+    <p>A site or branch can reach the threshold because of selection, or because of a choice made on the way, such as the tree or a doubtful stretch of alignment. On the Results step you can run the same test again with one of those changed.</p>
     <dl className="terms"><div><dt>Holds in every run</dt><dd>The site doesn't depend on the choices you tried. That makes it a better candidate, but it is still not proof.</dd></div>
       <div><dt>Changes</dt><dd>The site reaches the threshold in some runs only. Compare the p-values. A move from 0.09 to 0.11 means little. A move from 0.01 to 0.6 means the site depends on that choice.</dd></div>
       <div><dt>Masked in a run</dt><dd>The site was left out of one run, so there is nothing to compare there.</dd></div></dl>
+    <p>Branches are compared by the species on each side. If another tree doesn't have the same group, that branch can't be compared there.</p>
     <p>Report every run you made. Picking the one you like best makes the finding unreliable.</p></>],
+  ["figures", "Saving figures", <>
+    <p>Under each tree and plot you can save an image (PNG) for papers and slides, or an editable figure (SVG) for programs such as Illustrator, Inkscape or PowerPoint. Figures always use light colors and leave out your current selection.</p></>],
   ["methods", "Writing it up", <>
     <p>The Results step drafts a methods paragraph from what you did, with program versions and references. Fill in the parts in [brackets] and check the rest. It leaves nothing out on purpose, so extra runs and masked sites are mentioned.</p></>],
   ["large", "Large datasets", <>

@@ -4,6 +4,7 @@ import type { Seq } from "./fasta";
 import { nameBranches, type BranchRun } from "./branches";
 import type { Check } from "./holdup";
 import type { MemeResult } from "./meme";
+import type { Recombination } from "./recombination";
 import { matchNames, prune, tips, toNewick, type Decision, type Match, type Node } from "./tree";
 
 export const STEPS = ["import", "check", "align", "review", "tree", "test", "results"] as const;
@@ -20,10 +21,12 @@ export interface Doc {
   threshold: number; result: { json: string; parsed: MemeResult; settings: Settings; checks?: Check[] } | null;
   /** Every aBSREL run, oldest first. None is ever replaced, so a result can't be picked and the rest hidden. */
   branchRuns: BranchRun[];
+  /** The recombination check. It depends on the alignment and masking, but not on the tree. */
+  recombination: Recombination | null;
 }
 export const EMPTY: Doc = {
   title: "", example: false, codeId: 1, seqs: [], excluded: [], accepted: [], rows: null, dropped: [], regions: [], decided: [], masked: [],
-  tree: null, treeSource: null, decisions: {}, threshold: 0.1, result: null, branchRuns: [],
+  tree: null, treeSource: null, decisions: {}, threshold: 0.1, result: null, branchRuns: [], recombination: null,
 };
 
 export const noResult: Pick<Doc, "result" | "branchRuns"> = { result: null, branchRuns: [] };
@@ -31,10 +34,10 @@ export const hasResult = (d: Doc) => !!d.result || d.branchRuns.length > 0;
 const noTree = { ...noResult };
 /** What must be cleared when an earlier step changes. An uploaded tree survives; a built one does not. */
 export const resetAlignment = (d: Doc): Partial<Doc> => ({
-  rows: null, dropped: [], regions: [], decided: [], masked: [], ...noTree,
+  rows: null, dropped: [], regions: [], decided: [], masked: [], recombination: null, ...noTree,
   ...(d.treeSource === "fasttree" ? { tree: null, treeSource: null, decisions: {} } : {}),
 });
-export const resetResult = (d: Doc): Partial<Doc> => ({ ...noResult, ...(d.treeSource === "fasttree" ? { tree: null, treeSource: null, decisions: {} } : {}) });
+export const resetResult = (d: Doc): Partial<Doc> => ({ ...noResult, recombination: null, ...(d.treeSource === "fasttree" ? { tree: null, treeSource: null, decisions: {} } : {}) });
 
 export const working = (d: Doc): Seq[] => trimFinalStops(d.seqs.filter((s) => !d.excluded.includes(s.id)), d.codeId).seqs;
 export const openIssues = (d: Doc): Issue[] => check(working(d), d.codeId).filter((i) => !d.accepted.includes(i.key));

@@ -25,14 +25,23 @@ export function SitePlot({ sites, threshold, selected, onSelect, width }: Props)
   const ticks = [1, 0.1, 0.01, 0.001, 0.0001, 0.00001].filter((t) => -Math.log10(t) <= top);
   const step = [1, 5, 10, 25, 50, 100, 200, 250, 500, 1000, 2000].find((s) => (n / s) * 52 < w - L - R) ?? 5000;
   const hits = useMemo(() => sites.filter((s) => s.p <= threshold), [sites, threshold]);
+  // The threshold's own label moves to the left end if it would cover a point on the right.
+  const covers = (from: number) => hits.some((s) => x(s.site) > from - 8 && x(s.site) < from + 150 && y(s.p) > y(threshold) - 28), note = covers(w - R - 142) && !covers(L) ? "left" : "right";
   const labels = useMemo(() => {
-    const placed: { x: number; y: number }[] = [];
-    return [...hits].sort((a, b) => a.p - b.p).filter((s) => {
-      const p = { x: x(s.site), y: y(s.p) };
-      if (placed.length >= 12 || placed.some((q) => Math.abs(q.x - p.x) < 66 && Math.abs(q.y - p.y) < 18)) return false;
-      placed.push(p); return true;
-    });
-  }, [hits, w]);
+    // Each label goes to the right of its point, or else the left. Without a free place it is left out.
+    const placed: { from: number; to: number; y: number }[] = [], dots = hits.map((s) => ({ s, x: x(s.site), y: y(s.p) })), out: { s: Site; left: boolean }[] = [], limit = y(threshold);
+    for (const d of [...dots].sort((a, b) => a.s.p - b.s.p)) {
+      if (out.length >= 12) break;
+      const size = 34 + 8 * String(d.s.site).length;
+      const free = (left: boolean) => {
+        const from = left ? d.x - 13 - size : d.x + 11, to = from + size + 2;
+        return from > L - 4 && to < w - 2 && !dots.some((q) => q !== d && q.x > from - 7 && q.x < to + 7 && Math.abs(q.y - d.y) < 15) && !placed.some((q) => q.from < to && q.to > from && Math.abs(q.y - d.y) < 18) && !(d.y > limit - 34 && (note === "right" ? to > w - R - 150 : from < L + 150));
+      };
+      const left = !free(false); if (left && !free(true)) continue;
+      out.push({ s: d.s, left }); placed.push({ from: left ? d.x - 13 - size : d.x + 11, to: left ? d.x - 11 : d.x + 13 + size, y: d.y });
+    }
+    return out;
+  }, [hits, w, threshold, note]);
   const near = (e: React.PointerEvent | React.MouseEvent) => {
     const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * w, py = ((e.clientY - r.top) / r.height) * H;
     let best: Site | null = null, d = 24 ** 2;
@@ -53,9 +62,9 @@ export function SitePlot({ sites, threshold, selected, onSelect, width }: Props)
         {ticks.map((t) => <g key={t}>{t !== threshold && <path className="tick" d={`M${L} ${y(t)}H${w - R}`} />}{(t === threshold || Math.abs(y(t) - y(threshold)) > 14) && <text x={L - 10} y={y(t) + 5} textAnchor="end">{t}</text>}</g>)}
         {selected && <rect className="here" x={x(selected) - 7} y={T - 14} width="14" height={H - B - T + 14} rx="3" />}
         {sites.map((s) => s.p > threshold && <circle key={s.site} className="rest" cx={x(s.site)} cy={y(s.p)} r={w < 600 || n > 400 ? 2.5 : 3.5} />)}
-        <path className="limit" d={`M${L} ${y(threshold)}H${w - R}`} /><text x={w - R} y={y(threshold) - 8} textAnchor="end">Threshold, p = {threshold}</text>
+        <path className="limit" d={`M${L} ${y(threshold)}H${w - R}`} /><text x={note === "right" ? w - R : L} y={y(threshold) - 8} textAnchor={note === "right" ? "end" : "start"}>Threshold, p = {threshold}</text>
         {hits.map((s) => <circle key={s.site} className="hit" cx={x(s.site)} cy={y(s.p)} r="6" />)}
-        {labels.map((s) => { const flip = x(s.site) > w - 90; return <text key={s.site} className="name" x={x(s.site) + (flip ? -13 : 13)} y={y(s.p) + 5} textAnchor={flip ? "end" : "start"}>Site {s.site}</text>; })}
+        {labels.map(({ s, left: flip }) => <text key={s.site} className="name" x={x(s.site) + (flip ? -13 : 13)} y={y(s.p) + 5} textAnchor={flip ? "end" : "start"}>Site {s.site}</text>)}
         {Array.from({ length: Math.floor(n / step) + 1 }, (_, i) => i * step || 1).filter((v, i, a) => a.indexOf(v) === i).map((s) => <text key={s} x={x(s)} y={H - B + 21} textAnchor="middle">{s}</text>)}
         <text x={L} y={H - 4}>Codon site in the alignment</text><text x="0" y="12">p-value (stronger evidence is higher)</text>
       </svg>

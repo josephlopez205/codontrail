@@ -1,4 +1,4 @@
-/* Drives the built app in Chrome. Usage: node tests/e2e/run.mjs <messy|example|saved|pages|large|holdup|branches> [screenshot folder]
+/* Drives the built app in Chrome. Usage: node tests/e2e/run.mjs <messy|example|saved|pages|large|holdup|branches|recombination> [screenshot folder]
    Needs `npm run build` first. Set CHROME to the browser's path if it isn't found. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -10,7 +10,7 @@ import puppeteer from "puppeteer-core";
 
 const [name, shots] = process.argv.slice(2);
 const chrome = process.env.CHROME ?? ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
-const port = { messy: 4301, example: 4302, saved: 4303, pages: 4304, large: 4305, holdup: 4306, branches: 4307 }[name], url = `http://127.0.0.1:${port}`;
+const port = { messy: 4301, example: 4302, saved: 4303, pages: 4304, large: 4305, holdup: 4306, branches: 4307, recombination: 4308 }[name], url = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, PORT: String(port) } });
 await new Promise((ok) => server.stdout.once("data", ok));
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 170_000 });
@@ -55,7 +55,7 @@ const journeys = {
     await page.waitForFunction(() => location.pathname === "/analyze/results" || document.querySelector(".notice.stop"), { timeout: 160_000 });
     assert.equal(await page.evaluate(() => location.pathname), "/analyze/results", await text());
     const body = await text();
-    assert.match(body, /7 sequences, 40 codons, 3 masked/); assert.match(body, /Recombination was not checked\./);
+    assert.match(body, /7 sequences, 40 codons, 3 masked/); assert.match(body, /Recombination was not checked/);
     await page.reload(); await page.waitForSelector(".plot"); assert.match(await text(), /40 codons, 3 masked/); await shot("11-results"); // resumes after closing
     assert.equal(await page.$$eval(".plot circle", (c) => c.length), 37); // masked sites are not drawn as results
   },
@@ -106,12 +106,33 @@ const journeys = {
     assert.match(entry("holds_up.csv"), /site,main_p_value,check_1_p_value,check_2_p_value,verdict/); assert.match(entry("check_1/tree.nwk"), /human/); assert.match(entry("check_2/alignment.fasta"), />human\n[ACGT\n]*---/); assert.match(entry("summary.txt"), /Does the result hold up\?/);
     await click("Printable report"); await page.waitForSelector(".report"); assert.match(await text(), /Does it hold up\?/);
   },
+  /* The recombination check on a joined sequence, a test of each section, a repeated branch test and saved figures. */
+  async recombination() {
+    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await choose("Choose a file", join(process.cwd(), "tests/fixtures/recombinant.fasta")); await title("Your sequences are in");
+    for (const t of ["Check the sequences", "Continue to alignment", "Align 4 sequences"]) await click(t); await title("lined up"); await click("Review the alignment"); await page.waitForSelector(".grid-box");
+    if (/to look at/.test(await page.$eval("h1", (e) => e.textContent))) await click("Keep");
+    await click("Continue to tree"); await choose("Choose a tree file", file("four.nwk", "((cow,sheep),(rat,mouse));")); await title("Tree and sequences match"); await click("Continue to the test"); await title("What do you want to know"); await shot("1-before");
+    const done = (re, ms = 170_000) => page.waitForFunction((s) => new RegExp(s).test(document.body.innerText), { timeout: ms }, re.source);
+    await click("Check for recombination"); await done(/Trying one breakpoint/); assert.equal(await page.$eval(".step-foot .primary", (b) => b.disabled), true); await shot("2-checking"); await done(/Parts of this gene may have different histories/); await shot("3-checked");
+    const at = Number(/seems to change after codon (\d+)/.exec(await text())[1]); assert.ok(Math.abs(at - 72) <= 4, `breakpoint after codon ${at}, but the join is after 72`);
+    await click("Run the test"); await page.waitForFunction(() => location.pathname === "/analyze/results", { timeout: 170_000 }); await click("Test the 2 sections"); await done(/Section 1 of 2/); await done(/in both runs|in either run/); await shot("4-sections");
+    const cdp = await page.createCDPSession(); await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir });
+    const saved = async (button, n) => { await click(button); for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); try { return readFileSync(join(dir, n)); } catch {} } throw new Error(`${n} was not saved`); };
+    const png = await saved("Save image (PNG)", "recombinant_sites.png"), svg = String(await saved("Save editable figure (SVG)", "recombinant_sites.svg"));
+    assert.equal(png.readUInt32BE(16), 2000); assert.match(svg, /^<svg[^>]*viewBox/); assert.doesNotMatch(svg, /var\(|class=|style=/); assert.match(svg, /Codon site in the alignment/); if (shots) writeFileSync(join(shots, "figure-sites.png"), png);
+    await click("Test the branches"); await title("What do you want to know"); await page.$$eval("label.option", (l) => l.find((x) => x.textContent.includes("Every branch")).querySelector("input").click()); await click("Run the test"); await title("tested branches", 170_000);
+    await choose("Try another tree file", file("other.nwk", "((cow,mouse),(rat,sheep));")); await done(/Holds in every run|No branch reaches|Changes|Not in every tree/); await shot("5-branches"); await page.reload(); await page.waitForSelector(".holdup"); await click("Branches"); await title("tested branches"); assert.match(await text(), /both runs|either run/);
+    const branches = String(await saved("Save editable figure (SVG)", "recombinant_branches_run_1.svg")); assert.match(branches, /thick and numbered/); assert.doesNotMatch(branches, /class=|aria-/);
+    const zip = unzipSync(await saved("Download everything", "recombinant_codontrail.zip")), entry = (n) => strFromU8(zip[n]);
+    assert.match(entry("recombination/sections.csv"), /^from_codon,to_codon,tree\n1,\d+,"\(.*cow/); assert.ok(zip["check_1/codons_1_to_" + at + "_meme.json"]); assert.match(entry("branches_run_1/holds_up.csv"), /main_corrected_p/); assert.match(entry("methods.txt"), /a possible sign of recombination/); assert.match(entry("summary.txt"), /different histories/);
+    await click("Printable report"); await page.waitForSelector(".report"); assert.match(await text(), /Parts of this gene may have different histories/); await shot("6-report");
+  },
   /* The branch test: choosing on the tree, two runs that both stay, and opening a result made elsewhere. */
   async branches() {
     await page.goto(`${url}/analyze`); await title("Bring your sequences"); await click("Use the lysozyme example"); for (const t of ["Check the sequences", "Continue to alignment", "Align 7 sequences", "Review the alignment", "Continue to tree", "Continue to the test"]) await click(t); await title("What do you want to know");
     const radio = (t) => page.$$eval("label.option", (l, t) => l.find((x) => x.textContent.includes(t)).querySelector("input").click(), t), branch = (t) => page.waitForSelector(`.branch[aria-label^="${t}"]`), main = () => page.$eval(".step-foot .primary", (b) => b.disabled);
     await radio("Which branches"); await branch("Cja_marmoset"); assert.equal(await main(), true); assert.match(await text(), /Choose at least one branch first/); await shot("1-choose");
-    const box = await (await branch("Branch to Cgu_Can_colobus, Pne_langur and Mmu_rhesus")).boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // a real click, not a scripted one
+    const target = await branch("Branch to Cgu_Can_colobus, Pne_langur and Mmu_rhesus"); await target.evaluate((e) => e.scrollIntoView({ block: "center" })); const box = await target.boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // a real click, not a scripted one
     await page.waitForFunction(() => /1 branch chosen/.test(document.body.innerText)); await click("Add the 4 branches beyond it"); await page.waitForFunction(() => /5 branches chosen/.test(document.body.innerText)); await click("Clear the choice");
     await (await branch("Branch to Cgu_Can_colobus and Pne_langur")).evaluate((e) => e.focus()); await page.keyboard.press("Space"); await page.waitForFunction(() => /1 branch chosen/.test(document.body.innerText)); await shot("2-chosen");
     for (const path of ["/analyze/test"]) { const source = read("node_modules/axe-core/axe.min.js"); await page.evaluate(source); assert.deepEqual(await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }).then((r) => r.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 200)} ${v.nodes[0].failureSummary}`))), [], path); }
@@ -158,7 +179,8 @@ const journeys = {
     await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]); await fits(1280, "/"); await new Promise((r) => setTimeout(r, 3600)); await shot("dark", false); await fits(1280, "/guide"); await shot("guide-dark");
     await page.emulateMediaFeatures([]); await fits(1280, "/about"); await shot("about");
     await page.goto(url); await click("See a finished example"); await title("14 sites show"); assert.match(await text(), /13 of 15 sites stay at or below p = 0.1 in both runs/); await shot("finished");
-    await click("Branches"); await title("3 of 31 tested branches show evidence"); assert.match(await text(), /Branch to human and tarsier, corrected p = 0.0053/); assert.match(await text(), /Branch to hamster, rat and mouse/); await shot("finished-branches"); await fits(390, "/analyze/results"); await shot("phone-results"); await click("Printable report"); await page.waitForSelector(".report table"); await shot("finished-report");
+    await click("Branches"); await title("3 of 31 tested branches show evidence"); assert.match(await text(), /Branch to human and tarsier, corrected p = 0.0053/); assert.equal((await page.$$(".found li")).length, 3); assert.match(await text(), /2 of 3 branches stay at or below p = 0.05 in both runs/); assert.match(await page.$eval(".found", (e) => e.innerText), /Not found in every run/); assert.match(await text(), /No clear sign of recombination was found/); assert.equal((await page.$$(".branch.hit circle")).length, 3); assert.ok(await page.$(".beyond"));
+    await page.$eval('.branch[aria-label^="Branch to hamster, rat and mouse"]', (e) => e.dispatchEvent(new MouseEvent("click", { bubbles: true }))); await page.waitForFunction(() => /Branch to hamster, rat and mouse/.test(document.querySelector(".site-card").innerText)); await shot("finished-branches"); await fits(390, "/analyze/results"); await shot("phone-results"); await click("Printable report"); await page.waitForSelector(".report table"); await shot("finished-report");
   },
 };
 let failed = false;

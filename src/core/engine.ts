@@ -2,7 +2,8 @@ import { applyMask, backTranslate, type Row } from "./align";
 import { branchNewick, branchProgress, inner } from "./branches";
 import { getCode, translate } from "./codes";
 import { parseFasta, toFasta, type Seq } from "./fasta";
-import { readProgress } from "./meme";
+import { parseMeme, readProgress, type MemeResult } from "./meme";
+import { gardProgress, type Section } from "./recombination";
 import type { Node } from "./tree";
 
 /** Changes whenever a file in public/tools does. Set in vite.config.ts. */
@@ -62,6 +63,34 @@ export function runMeme(rows: Row[], masked: ReadonlySet<number>, newick: string
     args: ["LIBPATH=/hyphy", "/hyphy/TemplateBatchFiles/SelectionAnalyses/MEME.bf", "--code", getCode(codeId).hyphy, "--alignment", "/in.fasta", "--tree", "/in.nwk", "--branches", "All", "--pvalue", String(threshold), "--output", "/out.json"],
     files: { "/in.fasta": idFasta(applyMask(rows, masked)), "/in.nwk": newick }, outputs: ["/out.json"],
   }, (line) => { const p = readProgress(line); if (p) onProgress({ phase: "Testing site pattern", ...p }); }), (f) => f["/out.json"]!);
+}
+
+/** Runs MEME on each section by itself, with that section's tree, and puts the sites back in order. */
+export function runSections(rows: Row[], masked: ReadonlySet<number>, sections: Section[], codeId: number, threshold: number, onProgress: (p: Progress) => void): Run<string> {
+  let now: Run<string> | null = null, stopped = false;
+  const go = async () => {
+    const out: { from: number; to: number; meme: unknown }[] = [];
+    for (const [i, s] of sections.entries()) {
+      if (stopped) throw new Cancelled();
+      const part = rows.map((r) => ({ ...r, codons: r.codons.slice(s.from - 1, s.to) })), hidden = new Set([...masked].filter((m) => m >= s.from && m <= s.to).map((m) => m - s.from + 1));
+      now = runMeme(part, hidden, s.newick, codeId, threshold, (p) => onProgress({ ...p, phase: `Section ${i + 1} of ${sections.length}, site pattern` }));
+      out.push({ from: s.from, to: s.to, meme: JSON.parse(await now.result) });
+    }
+    return JSON.stringify({ sections: out });
+  };
+  return { result: go(), cancel: () => { stopped = true; now?.cancel(); } };
+}
+export function parseSections(json: string): MemeResult {
+  const parts = (JSON.parse(json).sections as { from: number; to: number; meme: unknown }[]).map((s) => ({ ...s, parsed: parseMeme(JSON.stringify(s.meme)) }));
+  return { ...parts[0].parsed, codons: parts[parts.length - 1].to, sites: parts.flatMap((s) => s.parsed.sites.map((x) => ({ ...x, site: x.site + s.from - 1 }))) };
+}
+
+/** Looks for recombination with GARD, in nucleotide mode (HyPhy's default) and its faster search, which suits a check made before the test. */
+export function runGard(rows: Row[], masked: ReadonlySet<number>, onProgress: (p: Progress) => void): Run<string> {
+  return then(run({
+    tool: "hyphy", args: ["LIBPATH=/hyphy", "/hyphy/TemplateBatchFiles/GARD.bf", "--type", "nucleotide", "--mode", "Faster", "--alignment", "/in.fasta", "--output", "/out.json"],
+    files: { "/in.fasta": idFasta(applyMask(rows, masked)) }, outputs: ["/out.json"],
+  }, (line) => { const p = gardProgress(line); if (p) onProgress(p); }), (f) => f["/out.json"]!);
 }
 
 /** Tests branches with aBSREL. Null means every branch. The tree comes from branchTree. */

@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyMask, backTranslate, codonNumber, degap, doubtful, type Row } from "../src/core/align";
-import { branchName, branchNewick, branchProgress, inner, nameBranches, parseAbsrel } from "../src/core/branches";
+import { branchHold, branchHoldSummary, branchName, branchNewick, branchProgress, drawnTree, inner, markers, nameBranches, parseAbsrel, sameBranches, type AbsrelResult, type Branch, type BranchRun } from "../src/core/branches";
 import { check, trimFinalStops } from "../src/core/checks";
 import { CODES, getCode, translate, translateCodon } from "../src/core/codes";
 import { parseFasta, prepare, safeName, type Seq } from "../src/core/fasta";
 import { formatP } from "../src/ui/SitePlot";
 import { compare, sameBranching } from "../src/core/holdup";
+import { parseSections } from "../src/core/engine";
 import { parseMeme, readProgress } from "../src/core/meme";
+import { gardProgress, parseGard, recombinationText, testable, verdict } from "../src/core/recombination";
 import { hasLengths, hasSupport, matchNames, parseNewick, prune, tips, toNewick } from "../src/core/tree";
 
 const lysozyme = () => prepare(parseFasta(readFileSync("public/example/lysozyme.fasta", "utf8"))).seqs;
@@ -176,6 +178,25 @@ describe("branches", () => {
     expect(Object.values(r.names)).toEqual(fasta);
     expect(r.branches.filter((b) => b.corrected! <= 0.05).map((b) => branchName(nodes.find((n) => n.label === b.name)!, (t) => r.names[t])).sort()).toEqual(["Branch to hamster, rat and mouse", "Branch to human and tarsier", "sheep"]);
   });
+  it("draws HyPhy's lengths only when the tree has none, and numbers hits by strength", () => {
+    const run = (json: string, newick?: string) => { const parsed = parseAbsrel(json); return { newick: newick ?? parsed.tree + ";", names: parsed.names, all: true, json, parsed, settings: {} as never }; };
+    const globin = run(readFileSync("public/example/globin-absrel.json", "utf8")), drawn = drawnTree(globin);
+    expect(drawn.estimated).toBe(true); expect(inner(drawn.root).find((n) => n.label === "Node15")!.length).toBeCloseTo(0.0157, 4);
+    expect([...markers(globin)]).toEqual([["Node15", 1], ["Node18", 2], ["t7", 3]]);
+    const own = run(globin.json, "((t9:1,t8:1)Node2:2,t12:3,t13:4);"); expect(drawnTree(own).estimated).toBe(false); expect(inner(drawnTree(own).root)[0].length).toBe(2);
+    globin.parsed.branches.forEach((b) => delete b.length); expect(drawnTree(globin).estimated).toBe(false); // saved by v0.3
+  });
+  it("finds the same branch in another tree by the species on each side", () => {
+    const from = nameBranches(parseNewick("((a,b),(c,d),e);"), (l) => l), to = nameBranches(parseNewick("(((e,b),a),c,d);"), (l) => l);
+    expect(sameBranches(from, ["n2", "c"], to)).toEqual(expect.arrayContaining(["c"])); // c+d exists in both
+    expect(sameBranches(from, ["n1", "n2", "c"], to)).toHaveLength(2); // a+b does not
+  });
+  it("compares branch runs without hiding a branch that one tree lacks", () => {
+    const branch = (name: string, corrected: number): Branch => ({ name, tested: true, p: corrected, corrected, lrt: 1, omega: 2, share: 0.1, classes: 2 }), parsed = (branches: Branch[]) => ({ branches }) as AbsrelResult;
+    const run = { newick: "((a,b)n1,(c,d)n2,e);", names: { a: "Ape" }, parsed: parsed([branch("n1", 0.01), branch("n2", 0.02), branch("e", 0.03), branch("a", 0.9)]), checks: [{ newick: "((c,d)n1,(a,e)n2,b);", parsed: parsed([branch("n1", 0.2), branch("n2", 0.04), branch("e", 0.05), branch("a", 1)]) }] } as unknown as BranchRun;
+    expect(Object.fromEntries(branchHold(run).map((r) => [r.title, [r.p, r.verdict]]))).toEqual({ "Branch to Ape and b": [[0.01, null], "untested"], "Branch to c and d": [[0.02, 0.2], "changes"], e: [[0.03, 0.05], "holds"], "Branch to Ape and e": [[null, 0.04], "untested"] });
+    expect(branchHoldSummary(run)).toBe("1 of 4 branches stays at or below p = 0.05 in both runs. 1 depends on a choice you changed. 2 don't exist in every tree, so they couldn't be compared everywhere.");
+  });
   it("follows both rounds and counts repeated lines once", () => {
     const f = branchProgress(2), row = "|   t1   |   0.04   |    2     |";
     expect(f(row)).toBeNull();
@@ -196,5 +217,33 @@ describe("MEME results", () => {
     expect(readProgress("Working on site pattern 74/81 in partition 1")).toEqual({ done: 74, total: 81 });
     expect(readProgress("hello")).toBeNull();
     for (const t of ["{", "{}", '{"MLE":{"headers":[["p-value",""]],"content":{"0":[]}},"analysis":{"info":"FEL"}}']) expect(() => parseMeme(t)).toThrow();
+  });
+});
+
+describe("recombination check", () => {
+  const lysozyme = readFileSync("tests/fixtures/lysozyme-gard.json", "utf8");
+  const gard = (over: object) => parseGard(JSON.stringify({ ...JSON.parse(lysozyme), ...over }));
+  it("doesn't call it recombination when one tree fits both sections", () => {
+    const g = parseGard(lysozyme);
+    expect(g.sections.map((s) => [s.from, s.to])).toEqual([[1, 61], [62, 130]]); // base 184 is the first base of codon 62
+    expect(verdict(g)).toBe("same"); expect(recombinationText({ recombination: { json: "", parsed: g, seconds: 1, date: "" } }).level).toBe("ok");
+  });
+  it("needs clearly different trees before it warns", () => {
+    expect(verdict(gard({ baselineScore: 1999, singleTreeAICc: 1876.3 + 9 }))).toBe("same"); expect(verdict(gard({ baselineScore: 1999, singleTreeAICc: 1876.3 + 20 }))).toBe("trees");
+    expect(verdict(gard({ breakpointData: { 0: { bps: [[1, 390]], tree: "(a,b,c)" } } }))).toBe("none");
+    expect(recombinationText({ recombination: null }).title).toMatch(/not checked/); expect(() => parseGard("{}")).toThrow();
+  });
+  it("must beat the model without sections too", () => {
+    const g = parseGard(readFileSync("public/example/globin-gard.json", "utf8")); // one tree with sections is 31 worse, but one tree without them only 9.0
+    expect(g.treeGain).toBeCloseTo(8.98, 1); expect(verdict(g)).toBe("same"); expect(testable(g)).toBe(true);
+    expect(testable({ ...g, sections: [{ from: 1, to: 5, newick: "" }, { from: 6, to: 144, newick: "" }] })).toBe(false);
+  });
+  it("follows the search", () => {
+    expect(gardProgress("[GARD] Breakpoint          6 of 40. Best cAIC =    1890.2862")).toEqual({ phase: "Trying one breakpoint, place", done: 6, total: 40 });
+    expect(gardProgress("[GARD]   2 breakpoints [ generation     89, total models       32,   88% converged,  0.45/sec].")).toEqual({ phase: "Trying 2 breakpoints, percent", done: 88, total: 100 });
+  });
+  it("puts the sites of each section back in place", () => {
+    const meme = JSON.parse(readFileSync("public/example/meme.json", "utf8")), r = parseSections(JSON.stringify({ sections: [{ from: 1, to: 130, meme }, { from: 131, to: 260, meme }] }));
+    expect(r.sites).toHaveLength(260); expect(r.sites[130].site).toBe(131); expect(r.sites[130].p).toBe(r.sites[0].p); expect(r.codons).toBe(260);
   });
 });

@@ -1,10 +1,13 @@
 import type { Settings } from "./analysis";
-import { parseNewick, tips, type Node } from "./tree";
+import type { HoldRow, Plan } from "./holdup";
+import { hasLengths, parseNewick, tips, type Node } from "./tree";
 
-export interface Branch { name: string; tested: boolean; p: number | null; corrected: number | null; lrt: number | null; omega: number; share: number; classes: number }
+export interface Branch { name: string; tested: boolean; p: number | null; corrected: number | null; lrt: number | null; omega: number; share: number; classes: number; length?: number | null }
 export interface AbsrelResult { branches: Branch[]; sequences: number; codons: number; hyphy: string; method: string; tree: string; names: Record<string, string> }
 /** One aBSREL run. The tree uses the names HyPhy saw, and names holds what to show for each tip. */
-export interface BranchRun { newick: string; names: Record<string, string>; all: boolean; json: string; parsed: AbsrelResult; settings: Settings }
+export interface BranchRun { newick: string; names: Record<string, string>; all: boolean; json: string; parsed: AbsrelResult; settings: Settings; checks?: BranchCheck[] }
+/** One of the runs repeated with a single thing changed. The tree has a name on every branch. */
+export interface BranchCheck { kind: Plan["kind"]; label: string; masked: number[]; newick: string; json: string; parsed: AbsrelResult; seconds: number | null }
 
 /** aBSREL's own cut-off, after correcting for the number of branches tested. */
 export const BRANCH_P = 0.05;
@@ -56,7 +59,7 @@ export function parseAbsrel(text: string): AbsrelResult {
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const branches = Object.entries<any>(d["branch attributes"][parts[0]]).map(([name, a]): Branch => {
     const rates: [number, number][] = a["Rate Distributions"] ?? [], [omega, share] = rates.length ? rates.reduce((m, r) => (r[0] > m[0] ? r : m)) : [0, 0];
-    return { name, tested: d.tested?.[parts[0]]?.[name] === "test", p: num(a["Uncorrected P-value"]), corrected: num(a["Corrected P-value"]), lrt: num(a.LRT), omega, share, classes: Number(a["Rate classes"] ?? 1) };
+    return { name, tested: d.tested?.[parts[0]]?.[name] === "test", p: num(a["Uncorrected P-value"]), corrected: num(a["Corrected P-value"]), lrt: num(a.LRT), omega, share, classes: Number(a["Rate classes"] ?? 1), length: num(a["Nucleotide GTR"]) };
   });
   if (!branches.some((b) => b.tested) || branches.some((b) => b.tested && b.corrected === null)) throw new Error("Some branches in this result have no p-value.");
   return { branches, sequences: Number(d.input?.["number of sequences"] ?? 0), codons: Number(d.input?.["number of sites"] ?? 0), hyphy: String(d.runtime ?? "unknown"), method: `aBSREL ${d.analysis?.version ?? ""}`.trim(), tree: String(d.input?.trees?.[parts[0]] ?? ""), names: Object.fromEntries(Object.entries(d.codontrail?.names ?? {}).map(([k, v]) => [k, String(v)])) };
@@ -76,6 +79,16 @@ export function branchProgress(total: number): (line: string) => { phase: string
 
 export const hitsOf = (run: BranchRun) => run.parsed.branches.filter(isHit);
 export const testedOf = (run: BranchRun) => run.parsed.branches.filter((b) => b.tested);
+/** Tested branches, strongest evidence first. The markers on the tree number the hits in this order. */
+export const ranked = (run: BranchRun) => testedOf(run).sort((a, b) => a.corrected! - b.corrected! || a.p! - b.p!);
+export const markers = (run: BranchRun) => new Map(ranked(run).filter(isHit).map((b, i) => [b.name, i + 1]));
+/** The tree to draw. One without lengths gets those HyPhy estimated, in substitutions per site. */
+export function drawnTree(run: BranchRun): { root: Node; estimated: boolean } {
+  const root = parseNewick(run.newick), by = new Map(run.parsed.branches.map((b) => [b.name, b.length ?? null]));
+  if (hasLengths(root) || inner(root).some((n) => by.get(n.label) == null)) return { root, estimated: false };
+  const fill = (n: Node, top: boolean): Node => ({ ...n, length: top ? null : by.get(n.label)!, children: n.children.map((c) => fill(c, false)) });
+  return { root: fill(root, true), estimated: true };
+}
 export function branchFindings(run: BranchRun): string {
   const n = hitsOf(run).length, m = testedOf(run).length;
   if (n) return `${n} of ${m} tested branch${m === 1 ? "" : "es"} ${n === 1 ? "shows" : "show"} evidence consistent with episodic selection`;
@@ -89,6 +102,38 @@ export function branchCaveats(run: BranchRun): string[] {
     "Short branches carry few changes, so the test can rarely say much about them.",
   ];
 }
+/** A branch as the group of tips on one side, so that it can be found again in another tree. */
+export function branchKeys(root: Node): Map<string, string> {
+  const all = tips(root).map((t) => t.label).sort();
+  return new Map(inner(root).map((n) => { const mine = new Set(tips(n).map((t) => t.label)), flip = mine.has(all[0]); return [n.label, all.filter((t) => mine.has(t) !== flip).join(" ")]; }));
+}
+/** The names these branches have in another tree. Branches that tree doesn't have are left out. */
+export function sameBranches(from: Node, names: string[], to: Node): string[] {
+  const a = branchKeys(from), wanted = new Set(names.map((n) => a.get(n)));
+  return [...branchKeys(to)].filter(([, k]) => wanted.has(k)).map(([n]) => n);
+}
+export interface BranchHold { key: string; title: string; name: string | null; p: (number | null)[]; verdict: HoldRow["verdict"] }
+/** Every branch at or below the cut-off in at least one run. Null means the tree of that run lacks the branch, or it wasn't tested. */
+export function branchHold(run: BranchRun): BranchHold[] {
+  const tip = (l: string) => run.names[l] ?? l;
+  const runs = [run, ...(run.checks ?? [])].map((r) => { const root = parseNewick(r.newick), keys = branchKeys(root), nodes = new Map(inner(root).map((n) => [n.label, n]));
+    return new Map(r.parsed.branches.filter((b) => b.tested && keys.has(b.name)).map((b) => [keys.get(b.name)!, { b, title: branchName(nodes.get(b.name)!, tip) }])); });
+  return [...new Set(runs.flatMap((r) => [...r].filter(([, x]) => isHit(x.b)).map(([k]) => k)))].map((key): BranchHold => {
+    const found = runs.map((r) => r.get(key)), p = found.map((x) => x?.b.corrected ?? null), tested = p.filter((v) => v !== null);
+    return { key, title: found.find(Boolean)!.title, name: found[0]?.b.name ?? null, p, verdict: tested.some((v) => v > BRANCH_P) ? "changes" : tested.length < p.length ? "untested" : "holds" };
+  });
+}
+export const BRANCH_VERDICT: Record<HoldRow["verdict"], string> = { holds: "Holds in every run", changes: "Changes", untested: "Not in every tree" };
+export function branchHoldSummary(run: BranchRun): string {
+  const rows = branchHold(run), runs = (run.checks?.length ?? 0) + 1, n = (v: HoldRow["verdict"]) => rows.filter((r) => r.verdict === v).length;
+  if (!rows.length) return `No branch reaches p ≤ ${BRANCH_P} in ${runs === 2 ? "either run" : `any of the ${runs} runs`}.`;
+  const out = [`${n("holds")} of ${rows.length} branch${rows.length === 1 ? "" : "es"} ${n("holds") === 1 ? "stays" : "stay"} at or below p = ${BRANCH_P} in ${runs === 2 ? "both runs" : `all ${runs} runs`}.`];
+  if (n("changes")) out.push(`${n("changes")} ${n("changes") === 1 ? "depends" : "depend"} on a choice you changed.`);
+  if (n("untested")) out.push(`${n("untested")} ${n("untested") === 1 ? "doesn't" : "don't"} exist in every tree, so ${n("untested") === 1 ? "it" : "they"} couldn't be compared everywhere.`);
+  return out.join(" ");
+}
+export const branchHoldCsv = (run: BranchRun): string =>
+  [["branch", "main_corrected_p", ...run.checks!.map((_, i) => `check_${i + 1}_corrected_p`), "verdict"], ...branchHold(run).map((r) => [`"${r.title.replace(/"/g, '""')}"`, ...r.p.map((v) => v ?? "not in tree or not tested"), BRANCH_VERDICT[r.verdict]])].map((l) => l.join(",")).join("\n") + "\n";
 export function branchCsv(run: BranchRun): string {
   const { of } = runNames(run), quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
   return ["branch,name_in_json,tested,corrected_p,uncorrected_p,LRT,max_dN_dS,share_of_sites,rate_classes,at_or_below_0.05", ...run.parsed.branches.map((b) => [quote(of.get(b.name) ?? b.name), b.name, b.tested ? "yes" : "no", b.corrected ?? "", b.p ?? "", b.lrt ?? "", b.omega, b.share, b.classes, b.tested ? (isHit(b) ? "yes" : "no") : ""].join(","))].join("\n") + "\n";

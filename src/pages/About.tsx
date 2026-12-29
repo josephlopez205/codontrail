@@ -1,9 +1,10 @@
 import { Link, useTitle } from "../router";
 
-const TOOLS = [["HyPhy 2.5.57", "Runs the selection tests, MEME and aBSREL", "MIT-style license", "/tools/hyphy/LICENSE.txt"], ["Kalign 4.0.0", "Aligns the proteins", "Apache 2.0", "/tools/kalign/LICENSE.txt"], ["FastTree 2.2.0", "Builds a tree", "GPL 2 or later", "/tools/fasttree/LICENSE.txt"]];
+const TOOLS = [["HyPhy 2.5.57", "Runs the selection tests, MEME and aBSREL, and the recombination check, GARD", "MIT-style license", "/tools/hyphy/LICENSE.txt"], ["Kalign 4.0.0", "Aligns the proteins", "Apache 2.0", "/tools/kalign/LICENSE.txt"], ["FastTree 2.2.0", "Builds a tree", "GPL 2 or later", "/tools/fasttree/LICENSE.txt"]];
 const PAPERS: [string, string][] = [
   ["MEME: Murrell et al. 2012. Detecting individual sites subject to episodic diversifying selection. PLoS Genetics 8:e1002764.", "https://doi.org/10.1371/journal.pgen.1002764"],
   ["aBSREL: Smith et al. 2015. Less is more: an adaptive branch-site random effects model for efficient detection of episodic diversifying selection. Molecular Biology and Evolution 32:1342–1353.", "https://doi.org/10.1093/molbev/msv022"],
+  ["GARD: Kosakovsky Pond et al. 2006. Automated phylogenetic detection of recombination using a genetic algorithm. Molecular Biology and Evolution 23:1891–1901.", "https://doi.org/10.1093/molbev/msl051"],
   ["HyPhy: Kosakovsky Pond et al. 2020. HyPhy 2.5. Molecular Biology and Evolution 37:295–299.", "https://doi.org/10.1093/molbev/msz197"],
   ["Kalign: Lassmann 2020. Kalign 3: multiple sequence alignment of large datasets. Bioinformatics 36:1928–1929.", "https://doi.org/10.1093/bioinformatics/btz795"],
   ["FastTree: Price, Dehal and Arkin 2010. FastTree 2. PLoS ONE 5:e9490.", "https://doi.org/10.1371/journal.pone.0009490"],
@@ -19,6 +20,6 @@ export function About() {
       <div className="scroll"><table><thead><tr><th>Program</th><th>What it does here</th><th>License</th></tr></thead><tbody>{TOOLS.map(([n, w, l, u]) => <tr key={n}><td>{n}</td><td>{w}</td><td><a href={u}>{l}</a></td></tr>)}</tbody></table></div>
       <p>FastTree is free software. You can download its <a href="/tools/fasttree/FastTree.c" download>source code</a> and the <a href="https://github.com/biowasm/biowasm/tree/main/tools/fasttree">build script</a>.</p></section>
     <section><h2>Please cite</h2><ul>{PAPERS.map(([t, u]) => <li key={u}><a href={u}>{t}</a></li>)}</ul></section>
-    <section><h2>What it doesn't do yet</h2><ul><li>Check for recombination</li><li>Repair frameshifts</li><li>Analyze many genes at once</li></ul><p><a href="https://www.datamonkey.org">Datamonkey</a>, from HyPhy's developers, covers several of these.</p></section>
+    <section><h2>What it doesn't do yet</h2><ul><li>Repair frameshifts</li><li>Analyze many genes at once</li></ul><p><a href="https://www.datamonkey.org">Datamonkey</a>, from HyPhy's developers, covers several of these.</p></section>
     <Link className="btn primary" to="/analyze">Start with my sequences</Link></main>;
 }

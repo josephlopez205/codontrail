@@ -1,6 +1,6 @@
 # CodonTrail
 
-A browser app that guides biologists who don't code from raw coding sequences to selection tests run by HyPhy: MEME for sites and aBSREL for branches. All analysis happens in the visitor's browser. The server only hands out files.
+A browser app that guides biologists who don't code from raw coding sequences to selection tests run by HyPhy: MEME for sites and aBSREL for branches, with GARD as a recombination check. All analysis happens in the visitor's browser. The server only hands out files.
 
 CodonTrail is free to use. The source code is not open source, and all rights are reserved.
 
@@ -16,7 +16,7 @@ npm run build    # type check, build and compress into dist/
 npm start        # serve dist/ (set PORT if port 80 is taken)
 ```
 
-After a build, `node tests/e2e/run.mjs <journey>` drives the app in Chrome. Journeys: `messy`, `example`, `saved`, `pages`, `large`, `holdup`, `branches`. They use separate ports, so they can run at the same time.
+After a build, `node tests/e2e/run.mjs <journey>` drives the app in Chrome. Journeys: `messy`, `example`, `saved`, `pages`, `large`, `holdup`, `branches`, `recombination`. They use separate ports, so they can run at the same time, but more than two at once can time out on a small computer.
 
 ## Deploy to Vercel
 
@@ -33,7 +33,7 @@ Vercel limits unstreamed responses to 4.5 MB. `hyphy.data` is slightly larger, s
 | `src/pages/` | Home, guide, about, printable report |
 | `src/ui/` | Alignment view, site plot, tree view, notices |
 | `public/tools/` | HyPhy, Kalign and FastTree as WebAssembly, with their licenses |
-| `public/example/` | Lysozyme and beta-globin examples with saved MEME results. `globin-species-tree.json` is a second run that uses the accepted species tree. `globin-absrel.json` is a saved test of every branch |
+| `public/example/` | Lysozyme and beta-globin examples with saved MEME results. `globin-species-tree.json` is a second run that uses the accepted species tree. `globin-absrel.json` is a saved test of every branch, `globin-absrel-species-tree.json` the same on the species tree, and `globin-gard.json` the recombination check |
 | `design-system/` | Approved design rules and tokens (`src/styles/tokens.css` holds the same values) |
 
 ## Bundled programs
@@ -70,3 +70,19 @@ aBSREL was compared the same way. HyPhy 2.5.57 carries aBSREL 2.3, and native 2.
 | Beta-globin, all 31 branches | 3 | The same 3 |
 
 No branch's p-value differs by more than 0.0024. Testing all beta-globin branches took 17 minutes in Chrome on a busy four-core laptop.
+
+On the accepted species tree, two of those three beta-globin branches stay (hamster, rat and mouse: 0.0077 to 0.046; sheep: 0.044 to 0.035). The human and tarsier branch does not (0.0053 to 0.059). That second run was not compared with native HyPhy.
+
+### Recombination check
+
+GARD 0.2 runs in nucleotide mode with its "Faster" search. On lysozyme and on a joined test sequence, "Faster" and "Normal" gave the same breakpoints and scores. The best single breakpoint is the same in native HyPhy 2.5.59 (lysozyme base 184, beta-globin base 197). The native search for further breakpoints on beta-globin was stopped early, so that part was not compared.
+
+| Data | GARD's best split | Lead over the best single-tree model | CodonTrail says |
+|---|---|---|---|
+| Primate lysozyme | After codon 61 | 1.4 | No clear sign |
+| Beta-globin | After codon 66 | 9.0 | No clear sign |
+| `tests/fixtures/recombinant.fasta`, joined after codon 72 | After codon 71 | 131.9 | Different histories |
+
+Trees are called different when the corrected AIC improves by at least 9.2 (an evidence ratio of 100) over **both** simpler models: no breakpoint, and breakpoints with one shared tree. Beta-globin is just under that line.
+
+Do not switch GARD to codon mode without checking: it reported a strong breakpoint in lysozyme that nucleotide mode does not support. MEME with one tree per section (a partitioned NEXUS file) crashes in the browser build, so `runSections` runs MEME on each section separately.

@@ -25,6 +25,7 @@ This is a first version, made from the project plan. There was no existing brand
 - `forest` is for action and progress.
 - `sign` is the header band; it stays deep green in both themes.
 - `blaze` means "you are here": the current step and the selected codon. It never signals a warning.
+- `hit` marks branches with evidence of selection. It always comes with a thicker line and a number, and every other branch stays gray.
 - `stop` and `caution` are reserved for problems and always come with their icon and words.
 - `base-a`, `base-c`, `base-g` and `base-t` appear only on bases. They were checked for color-blind separation; some pairs stay close, so every base shows its letter.
 

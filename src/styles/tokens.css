@@ -28,6 +28,8 @@
   --on-base-g: #0d1510;
   --base-t: #a83a6e;
   --on-base-t: #ffffff;
+  --hit: #b8430b;
+  --on-hit: #ffffff;
   --plot-hit: #1f5138;
   --plot-rest: #a09d86;
   --space-1: 4px;
@@ -72,6 +74,8 @@
     --on-base-g: #0d1510;
     --base-t: #b84a86;
     --on-base-t: #ffffff;
+    --hit: #ff9a52;
+    --on-hit: #1d2a21;
     --plot-hit: #8fcf9f;
     --plot-rest: #647168;
   }

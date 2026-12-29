@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Row } from "../core/align";
 import { size } from "../core/analysis";
 import { Cancelled, type Progress, type Run } from "../core/engine";
 import { useRun } from "../pages/Analyze";
@@ -6,17 +7,23 @@ import { useRun } from "../pages/Analyze";
 export const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 export const duration = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 /* Rough seconds per site pattern and branch, measured in Chrome on the two test datasets. */
-const PACE = 0.1;
+const PACE = 0.1, GARD_PACE = 0.25;
 export const estimate = (s: ReturnType<typeof size>) => s.patterns * (2 * s.sequences - 3) * PACE;
 /* aBSREL refits the whole tree for each branch, so its time grows faster than the number of branches. Fitted to both examples. */
 export const branchEstimate = (s: ReturnType<typeof size>) => s.patterns * (2 * s.sequences - 3) ** 2.5 * 0.00125;
+/** GARD refits a tree for each place a breakpoint could be, which is every base that varies. */
+export function gardEstimate(rows: Row[], masked: ReadonlySet<number>): number {
+  let varying = 0;
+  for (let i = 0; i < (rows[0]?.codons.length ?? 0); i++) if (!masked.has(i + 1)) for (let k = 0; k < 3; k++) if (new Set(rows.map((r) => r.codons[i][k]).filter((b) => b !== "-")).size > 1) varying++;
+  return varying * rows.length * GARD_PACE;
+}
 export const isLarge = (s: ReturnType<typeof size>, guess = estimate(s)) => s.sequences > 50 || guess > 1800;
 export const roughTime = (guess: number) => (guess < 45 ? "Under 1 min" : `${duration(guess * 0.6)} to ${duration(guess * 2.5)}`);
 
 /** One HyPhy run with progress. Keeps the screen awake and warns before the tab closes. */
 export function useTest() {
   const run = useRun();
-  const [progress, setProgress] = useState<(Progress & { at: number }) | null>(null), [now, setNow] = useState(0), began = useRef(0), first = useRef(0);
+  const [progress, setProgress] = useState<(Progress & { at: number }) | null>(null), [now, setNow] = useState(0), began = useRef(0), first = useRef(0), [note, setNote] = useState("");
   useEffect(() => {
     if (!run.busy) return;
     const title = document.title, t = setInterval(() => setNow(Date.now()), 1000), warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -26,8 +33,8 @@ export function useTest() {
     return () => { clearInterval(t); removeEventListener("beforeunload", warn); over = true; lock?.release().catch(() => {}); document.title = title; };
   }, [run.busy]);
   /** Null when the run was cancelled or failed. A failure is in run.error. */
-  const start = async <T,>(launch: (on: (p: Progress) => void) => Run<string>, parse: (json: string) => T): Promise<{ json: string; parsed: T; seconds: number } | null> => {
-    began.current = Date.now(); first.current = 0; setNow(Date.now()); setProgress(null);
+  const start = async <T,>(launch: (on: (p: Progress) => void) => Run<string>, parse: (json: string) => T, note = "This test has two rounds: choosing models, then testing."): Promise<{ json: string; parsed: T; seconds: number } | null> => {
+    began.current = Date.now(); first.current = 0; setNow(Date.now()); setProgress(null); setNote(note);
     let phase = "";
     const r = launch((p) => { if (p.phase !== phase) { phase = p.phase; first.current = Date.now(); } setProgress({ ...p, at: Date.now() }); document.title = `${Math.round((p.done / p.total) * 100)}% | CodonTrail`; });
     run.begin(r.cancel);
@@ -38,6 +45,6 @@ export function useTest() {
   const remaining = progress && sites && done > 4 ? (((progress.at - first.current) / 1000 / done) * (progress.total - done)) - (now - progress.at) / 1000 : null;
   const view = <><h2 role="status">{progress ? `${progress.phase}${sites ? "" : ":"} ${progress.done} of ${progress.total}` : "Preparing the model"}</h2>
     <progress aria-label="Test progress" value={progress ? done : undefined} max={progress?.total} />
-    <p className="muted">Running for {duration(elapsed)}.{remaining !== null && remaining > 5 ? ` About ${duration(remaining)} left.` : ""}{progress && (sites ? " Sites with identical codons are tested together." : " This test has two rounds: choosing models, then testing.")}</p><div className="row"><button className="btn" onClick={run.stop}>Cancel the test</button></div></>;
+    <p className="muted">Running for {duration(elapsed)}.{remaining !== null && remaining > 5 ? ` About ${duration(remaining)} left.` : ""}{progress && (sites ?  " Sites with identical codons are tested together." : ` ${note}`)}</p><div className="row"><button className="btn" onClick={run.stop}>Cancel the test</button></div></>;
   return { run, start, view };
 }

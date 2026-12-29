@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { activeRows, branchTree, namedNewick, type Doc } from "./analysis";
-import { branchCaveats, branchCsv, branchFindings, branchNewick, hitsOf, runNames, testedOf, type BranchRun } from "./branches";
+import { recombinationText } from "./recombination";
+import { BRANCH_VERDICT, branchCaveats, branchCsv, branchFindings, branchHold, branchHoldCsv, branchHoldSummary, branchNewick, hitsOf, runNames, testedOf, type BranchRun } from "./branches";
 import { methodsFile } from "./methods";
 import { holdCsv, holdRows, holdSummary, VERDICT } from "./holdup";
 import { parseNewick, toNewick } from "./tree";
@@ -24,7 +25,7 @@ const quote = (v: string) => `"${v.replace(/"/g, '""').replace(/^([=+\-@])/, "'$
 export const logCsv = (log: LogEntry[]) => "time,step,change\n" + log.map((l) => [l.time, l.step, l.text].map(quote).join(",")).join("\n") + "\n";
 
 /** HyPhy's file plus the species names, so CodonTrail can show them when the file is opened again. */
-const withNames = (run: BranchRun) => JSON.stringify({ ...JSON.parse(run.json), codontrail: { names: run.names } }, null, 1);
+const withNames = (run: Pick<BranchRun, "json" | "names">) => JSON.stringify({ ...JSON.parse(run.json), codontrail: { names: run.names } }, null, 1);
 
 export function command(d: Doc): string {
   return `hyphy meme --code ${getCode(d.codeId).hyphy} --alignment alignment.fasta --tree tree.nwk --branches All --pvalue ${d.threshold} --output meme.json`;
@@ -46,16 +47,19 @@ function summary(d: Doc, log: LogEntry[]): string {
   if (r) {
     out.push(findings(d) + ".", `Sites at p <= ${d.threshold}: ${r.parsed.sites.filter((s) => s.p <= d.threshold).map((s) => s.site).join(", ") || "none"}`, "",
       `Test: ${r.parsed.method}, all branches. HyPhy ${r.parsed.hyphy}.`, `Sequences: ${r.parsed.sequences}. Codons: ${r.parsed.codons}. Masked codons: ${r.settings.masked}.`, `Genetic code: ${r.settings.code}. Tree: ${r.settings.tree}.`, "",
-      "Recombination was not checked.", ...caveats(d));
+      ...caveats(d));
     if (r.checks?.length) out.push("", "Does the result hold up?", holdSummary(d), ...r.checks.map((c, i) => `Check ${i + 1}: ${c.label}.`), ...holdRows(d).map((h) => `Site ${h.site}: ${VERDICT[h.verdict]}`));
     else out.push("", "The result was not checked against another tree or alignment.");
   }
   d.branchRuns.forEach((run, i) => {
     const { of } = runNames(run), names = (l: { name: string }[]) => l.map((b) => of.get(b.name) ?? b.name).join("; ") || "none";
     if (r || i) out.push("");
-    out.push(`Branch test, run ${i + 1}: ${branchFindings(run)}.`, `Test: ${run.parsed.method}. HyPhy ${run.parsed.hyphy}. Corrected p <= 0.05.`, run.all ? `Tested: all ${testedOf(run).length} branches` : `Tested: ${names(testedOf(run))}`, `At or below the cut-off: ${names(hitsOf(run))}`, "Recombination was not checked.", ...branchCaveats(run));
+    out.push(`Branch test, run ${i + 1}: ${branchFindings(run)}.`, `Test: ${run.parsed.method}. HyPhy ${run.parsed.hyphy}. Corrected p <= 0.05.`, run.all ? `Tested: all ${testedOf(run).length} branches` : `Tested: ${names(testedOf(run))}`, `At or below the cut-off: ${names(hitsOf(run))}`, ...branchCaveats(run));
+    if (run.checks?.length) out.push(branchHoldSummary(run), ...run.checks.map((c, k) => `Check ${k + 1}: ${c.label}.`), ...branchHold(run).map((h) => `${h.title}: ${BRANCH_VERDICT[h.verdict]}`));
+    else out.push("This run was not checked against another tree or alignment.");
   });
   if (!r && !d.branchRuns.length) out.push("The selection test has not been run yet.");
+  const recomb = recombinationText(d); out.push("", `${recomb.title}. ${recomb.text}`);
   if (log.length) out.push("", "Changes made:", ...log.map((l) => `- ${l.text}`));
   return out.join("\r\n") + "\r\n";
 }
@@ -81,12 +85,18 @@ export function exportZip(d: Doc, log: LogEntry[], chosen?: ReadonlySet<string> 
     const names = new Map(d.seqs.map((s) => [s.id, s.name]));
     files["holds_up.csv"] = holdCsv(d);
     d.result.checks.forEach((c, i) => {
-      files[`check_${i + 1}/meme.json`] = c.json;
-      files[`check_${i + 1}/tree.nwk`] = toNewick(parseNewick(c.newick), (l) => names.get(l) ?? l) + "\n";
+      if (c.kind === "sections") (JSON.parse(c.json).sections as { from: number; to: number; meme: unknown }[]).forEach((x) => { files[`check_${i + 1}/codons_${x.from}_to_${x.to}_meme.json`] = JSON.stringify(x.meme, null, 1); });
+      else files[`check_${i + 1}/meme.json`] = c.json;
+      files[`check_${i + 1}/${c.kind === "sections" ? "main_tree" : "tree"}.nwk`] = toNewick(parseNewick(c.newick), (l) => names.get(l) ?? l) + "\n";
       files[`check_${i + 1}/alignment.fasta`] = alignmentFasta({ ...d, masked: c.masked }, true);
     });
   }
-  d.branchRuns.forEach((run, i) => { files[`branches_run_${i + 1}/absrel.json`] = withNames(run); files[`branches_run_${i + 1}/branches.csv`] = branchCsv(run); });
+  d.branchRuns.forEach((run, i) => { files[`branches_run_${i + 1}/absrel.json`] = withNames(run); files[`branches_run_${i + 1}/branches.csv`] = branchCsv(run);
+    if (!run.checks?.length) return;
+    files[`branches_run_${i + 1}/holds_up.csv`] = branchHoldCsv(run);
+    run.checks.forEach((c, k) => { const at = `branches_run_${i + 1}/check_${k + 1}`; files[`${at}/absrel.json`] = withNames({ json: c.json, names: run.names }); files[`${at}/tree.nwk`] = branchNewick(parseNewick(c.newick), undefined, (t) => run.names[t] ?? t) + "\n"; files[`${at}/alignment.fasta`] = alignmentFasta({ ...d, masked: c.masked }, true); });
+  });
+  if (d.recombination) { const names = new Map(d.seqs.map((s) => [s.id, s.name])); files["recombination/gard.json"] = d.recombination.json; files["recombination/sections.csv"] = "from_codon,to_codon,tree\n" + d.recombination.parsed.sections.map((x) => `${x.from},${x.to},"${x.newick.length > 1 ? toNewick(parseNewick(x.newick), (l) => names.get(l) ?? l) : ""}"`).join("\n") + "\n"; }
   const text = methodsFile(d);
   if (text) files["methods.txt"] = text;
   download(`${baseName(d)}_codontrail.zip`, zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]))), "application/zip");

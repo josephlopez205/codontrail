@@ -3,7 +3,7 @@ import type { MemeResult, Site } from "./meme";
 import { parseNewick, splits } from "./tree";
 
 /** One extra MEME run with a single thing changed. Trees use sequence ids as tip names. */
-export interface Check { kind: "mask" | "unmask" | "tree"; label: string; masked: number[]; newick: string; json: string; parsed: MemeResult; seconds: number | null }
+export interface Check { kind: "mask" | "unmask" | "tree" | "sections"; label: string; masked: number[]; newick: string; json: string; parsed: MemeResult; seconds: number | null }
 export type Plan = Pick<Check, "kind" | "label" | "masked" | "newick">;
 
 /** Flagged sites the user kept, so they were part of the test. */

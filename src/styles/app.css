@@ -140,12 +140,19 @@ tr.on td { background: var(--blaze); color: var(--on-blaze); } tr.on .muted { co
 .site-card { padding: 12px 16px; background: var(--forest-soft); border-radius: var(--radius-md); max-width: none; width: 100%; }
 .tree-box { overflow: auto; max-height: 520px; } .tree-box svg { width: 100%; max-width: 900px; font: 500 14px var(--font-mono); } .tree-box path { fill: none; stroke: var(--forest); stroke-width: 2; stroke-linecap: square; } .tree-box text { fill: var(--ink); }
 .tree-box .support { font-size: 12px; fill: var(--ink-muted); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; } .tree-box .scale { stroke: var(--ink-muted); } .tree-box .scale-text { font: 400 13px var(--font-text); fill: var(--ink-muted); }
-.tree-box.pick { max-height: 640px; } .tree-box .joins { stroke: var(--plot-rest); }
-.tree-box .branch rect { fill: transparent; } .branch[tabindex] { cursor: pointer; } .branch[tabindex]:hover rect { fill: var(--sunken); }
-.tree-box .branch.here rect { fill: var(--blaze); } .tree-box .branch.here + text { fill: var(--on-blaze); }
-.branch:focus-visible { outline: none; } .branch:focus-visible rect { stroke: var(--focus); stroke-width: 3; }
-.tree-box .branch path, svg.branch path { fill: none; stroke: var(--plot-rest); stroke-width: 2; }
-.tree-box .branch.on path, svg.branch.on path { stroke: var(--forest); stroke-width: 4; } .tree-box .branch.hit path, svg.branch.hit path { stroke: var(--forest); stroke-width: 9; }
+.tree-box .leaders { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 1.5 5; stroke-linecap: butt; }
+.tree-box.pick { max-height: 640px; } .tree-box .joins { stroke: var(--control); }
+.tree-box .branch { stroke: none; } .tree-box .branch rect { fill: transparent; } .branch[tabindex] { cursor: pointer; } .branch[tabindex]:hover .hug { stroke: var(--control); stroke-width: 2; }
+.tree-box .branch.here .hug { stroke: var(--ink); stroke-width: 2; } .tree-box .beyond { fill: color-mix(in srgb, var(--blaze) 26%, var(--sheet)); }
+.branch:focus-visible { outline: none; } .branch:focus-visible .hug { stroke: var(--focus); stroke-width: 3; }
+.tree-box .branch path, svg.branch path { fill: none; stroke: var(--control); stroke-width: 2; }
+.tree-box .branch.untested path, svg.branch.untested path { stroke-dasharray: 5 4; stroke-linecap: butt; }
+.tree-box .branch.chosen path { stroke: var(--forest); stroke-width: 7; stroke-linecap: butt; } .tree-box .branch.hit path, svg.branch.hit path { stroke: var(--hit); stroke-width: 7; stroke-linecap: butt; }
+.tree-box .branch circle { fill: var(--hit); stroke: var(--sheet); stroke-width: 2; } .tree-box .mark-text { fill: var(--on-hit); font: 700 14px var(--font-text); text-anchor: middle; }
+.mark { display: inline-grid; place-items: center; flex: none; min-width: 24px; height: 24px; margin-right: 8px; border-radius: 12px; background: var(--hit); color: var(--on-hit); font: 700 14px/1 var(--font-text); print-color-adjust: exact; }
+.found { list-style: none; padding: 0; display: grid; gap: var(--space-3); } .found li { display: flex; align-items: flex-start; } .found .mark { margin-top: 6px; } .found [aria-pressed="true"] { font-weight: 700; }
+.figure-host { position: absolute; left: -9999px; top: 0; } .figure-buttons { margin-top: 0; }
+.beyond-key { width: 34px; height: 16px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--blaze) 26%, var(--sheet)); }
 .branch-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); font-size: 14px; color: var(--ink-muted); } .branch-key li { display: flex; align-items: center; gap: 8px; }
 .questions { border: 0; padding: 0; margin: 0; width: 100%; } .questions .option { background: var(--sheet); }
 .methods mark { background: var(--caution-soft); color: var(--ink); padding: 0 2px; border-radius: var(--radius-sm); }

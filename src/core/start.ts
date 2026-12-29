@@ -4,6 +4,7 @@ import { trimFinalStops } from "./checks";
 import { alignCodons } from "./engine";
 import { parseFasta, prepare } from "./fasta";
 import { parseMeme } from "./meme";
+import { parseGard, type Recombination } from "./recombination";
 import { parseNewick } from "./tree";
 
 const stopNote = (names: string[]) => (names.length ? [`Removed the final stop codon from ${names.length} sequence${names.length === 1 ? "" : "s"}: ${names.join(", ")}.`] : []);
@@ -21,8 +22,8 @@ async function text(path: string): Promise<string> {
   return r.text();
 }
 export const EXAMPLES = {
-  lysozyme: { title: "Primate lysozyme example", file: "lysozyme", result: "/example/meme.json", check: null, branches: null, sequences: 7, codons: 130, date: "2026-12-29" },
-  globin: { title: "Vertebrate beta-globin example", file: "globin", result: "/example/globin-meme.json", check: "/example/globin-species-tree.json", branches: "/example/globin-absrel.json", sequences: 17, codons: 144, date: "2026-12-29" },
+  lysozyme: { title: "Primate lysozyme example", file: "lysozyme", result: "/example/meme.json", check: null, branches: null, branchCheck: null, gard: null, sequences: 7, codons: 130, date: "2026-12-29" },
+  globin: { title: "Vertebrate beta-globin example", file: "globin", result: "/example/globin-meme.json", check: "/example/globin-species-tree.json", branches: "/example/globin-absrel.json", branchCheck: "/example/globin-absrel-species-tree.json", gard: "/example/globin-gard.json", sequences: 17, codons: 144, date: "2026-12-29" },
 } as const;
 export type Example = keyof typeof EXAMPLES;
 
@@ -39,8 +40,15 @@ function branchRun(json: string, settings: BranchRun["settings"]): BranchRun {
 }
 /** The saved run of every branch, for examples that have one. */
 export async function savedExampleBranches(which: Example): Promise<BranchRun[]> {
-  const file = EXAMPLES[which].branches;
-  return file ? [branchRun(await text(file), savedSettings(which))] : [];
+  const { branches, branchCheck } = EXAMPLES[which];
+  if (!branches) return [];
+  const [json, again] = await Promise.all([text(branches), text(branchCheck)]), run = branchRun(json, savedSettings(which)), other = branchRun(again, run.settings);
+  return [{ ...run, checks: [{ kind: "tree", label: "Species tree", masked: [], newick: other.newick, json: again, parsed: other.parsed, seconds: null }] }];
+}
+/** The saved recombination check, for examples that have one. */
+export async function savedExampleGard(which: Example): Promise<Recombination> {
+  const json = await text(EXAMPLES[which].gard!);
+  return { json, parsed: parseGard(json), seconds: null, date: EXAMPLES[which].date };
 }
 export async function savedExampleResult(which: Example): Promise<NonNullable<Doc["result"]>> {
   const e = EXAMPLES[which], [json, extra] = await Promise.all([text(e.result), e.check ? text(e.check) : null]);
@@ -53,8 +61,8 @@ export async function savedExampleResult(which: Example): Promise<NonNullable<Do
 export const isPristineExample = (d: Doc) => d.example !== false && d.codeId === 1 && !d.excluded.length && !d.dropped.length && !d.masked.length && d.treeSource === "yours" && !Object.keys(d.decisions).length;
 export async function exampleFinished(which: Example): Promise<{ doc: Doc; log: string[] }> {
   const { doc, log } = await exampleInput(which);
-  const [rows, result, branchRuns] = await Promise.all([alignCodons(doc.seqs, 1).result, savedExampleResult(which), savedExampleBranches(which)]);
-  return { doc: { ...withAlignment(doc, rows), result, branchRuns }, log: [...log, `Aligned ${rows.length} sequences as codons.`, "Opened the saved MEME result for this example.", ...(result.checks ? ["Opened a second saved run that uses the accepted species tree."] : []), ...(branchRuns.length ? ["Opened the saved aBSREL result for this example."] : [])] };
+  const [rows, result, branchRuns, recombination] = await Promise.all([alignCodons(doc.seqs, 1).result, savedExampleResult(which), savedExampleBranches(which), EXAMPLES[which].gard ? savedExampleGard(which) : null]);
+  return { doc: { ...withAlignment(doc, rows), result, branchRuns, recombination }, log: [...log, `Aligned ${rows.length} sequences as codons.`, "Opened the saved MEME result for this example.", ...(result.checks ? ["Opened a second saved run that uses the accepted species tree."] : []), ...(branchRuns.length ? ["Opened the saved aBSREL results for this example."] : []), ...(recombination ? ["Opened the saved recombination check for this example."] : [])] };
 }
 
 export const isAbsrel = (json: string) => /"info"\s*:\s*"aBSREL/.test(json);

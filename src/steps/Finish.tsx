@@ -3,7 +3,7 @@ import { activeRows, branchTree, noResult, size, treeState } from "../core/analy
 import { getCode } from "../core/codes";
 import { branchNewick, inner, parseAbsrel, runNames, testedOf, type BranchRun } from "../core/branches";
 import { buildTree, Cancelled, runAbsrel, runMeme } from "../core/engine";
-import { caveats, exportZip, findings } from "../core/exports";
+import { baseName, caveats, exportZip, findings } from "../core/exports";
 import { parseMeme, type Site } from "../core/meme";
 import { EXAMPLES, isPristineExample, savedExampleBranches, savedExampleResult, type Example } from "../core/start";
 import { useStore } from "../core/store";
@@ -13,7 +13,9 @@ import { go } from "../router";
 import { AlignmentGrid } from "../ui/AlignmentGrid";
 import { FileButton, Notice, plural, StepHead, Why } from "../ui/bits";
 import { formatP, sayP, SitePlot } from "../ui/SitePlot";
+import { FigureButtons } from "../ui/Figure";
 import { TreeView } from "../ui/TreeView";
+import { RecombinationNote, RecombinationPanel } from "./Recombination";
 import { HoldUp } from "./HoldUp";
 import { BranchChooser, BranchResults, chosenNames, plan } from "./BranchTest";
 import { MethodsPanel } from "./Methods";
@@ -52,9 +54,9 @@ export function TreeStep() {
           <td data-l="In the alignment">{m.state === "missing" && state.lonely.length ? <select aria-label={`Sequence for ${m.tip}`} value="" onChange={(e) => { const row = rows.find((r) => r.id === e.target.value); if (row) approve([{ ...m, row }]); }}><option value="">Choose a sequence…</option>{state.lonely.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select> : m.row ? <span className="mono">{m.row.name}</span> : <span className="muted">No sequence</span>}</td>
           <td data-l="Difference"><span className={`tag ${m.state === "approved" ? "ok" : m.state === "suggested" ? "caution" : "stop"}`}>{m.why}</span></td>
           <td>{m.state === "suggested" && <button className="btn" onClick={() => approve([m])}>Approve</button>} {m.state !== "approved" && <button className="btn quiet" onClick={() => remove([m])}>Remove from tree</button>}</td></tr>)}
-        {state.lonely.map((r) => <tr key={r.id}><td className="muted" data-l="In the tree">Not in the tree</td><td className="mono" data-l="In the alignment">{r.name}</td><td data-l="Difference"><span className="tag stop">Only in the alignment</span></td><td><button className="btn" disabled={rows.length <= 3} onClick={() => edit("tree", `Left ${r.name} out of the test. It isn't in the tree.`, (d) => ({ dropped: [...d.dropped, r.id], ...noResult }))}>Leave out of the test</button></td></tr>)}
+        {state.lonely.map((r) => <tr key={r.id}><td className="muted" data-l="In the tree">Not in the tree</td><td className="mono" data-l="In the alignment">{r.name}</td><td data-l="Difference"><span className="tag stop">Only in the alignment</span></td><td><button className="btn" disabled={rows.length <= 3} onClick={() => edit("tree", `Left ${r.name} out of the test. It isn't in the tree.`, (d) => ({ dropped: [...d.dropped, r.id], recombination: null, ...noResult }))}>Leave out of the test</button></td></tr>)}
       </tbody></table></div></section>}
-    {shown && <section className="panel"><TreeView root={shown} nameOf={nameOf} unit={doc.treeSource === "fasttree" ? "substitutions per site" : "branch length"} /><TreeNotes root={shown} built={doc.treeSource === "fasttree"} /></section>}
+    {shown && <section className="panel"><TreeView root={shown} nameOf={nameOf} unit={doc.treeSource === "fasttree" ? "substitutions per site" : "branch length"} /><TreeNotes root={shown} built={doc.treeSource === "fasttree"} /><FigureButtons name={`${baseName(doc)}_tree`} width={640} figure={<TreeView root={shown} nameOf={nameOf} width={640} unit={doc.treeSource === "fasttree" ? "substitutions per site" : "branch length"} />} /></section>}
     {doc.tree && <div className="row"><FileButton label="Use another tree file" accept={TREE} onFile={upload} />{(doc.treeSource !== "fasttree" || (shown && tips(shown).length > 3 && !hasSupport(shown))) && (run.busy ? <button className="btn" onClick={run.stop}>Cancel</button> : <button className="btn quiet" onClick={build}>{doc.treeSource === "fasttree" ? "Build it again with support values" : "Build one from the alignment instead"}</button>)}</div>}
     <Why title="Does the tree have to be perfect?"><p>No, but a badly wrong tree can create false signals. If a published species tree exists for your group, use it. Branch lengths don't matter, because the test estimates its own. Support values aren't used either: the test takes the branching order as given, so check weakly supported splits yourself.</p></Why>
     <StepFoot back="review" next={{ label: "Continue to the test", to: "test" }} blocked={!doc.tree ? "Add or build a tree first." : state.ready ? null : `Settle ${plural(open, "name")} first.`} />
@@ -71,7 +73,7 @@ function TreeNotes({ root, built }: { root: Node; built: boolean }) {
 }
 
 export function TestStep() {
-  const { doc, edit } = useStore(), { run, start: launch, view } = useTest(), s = useMemo(() => size(doc), [doc]), state = useMemo(() => treeState(doc), [doc]);
+  const { doc, edit } = useStore(), { run, start: launch, view } = useTest(), gard = useTest(), s = useMemo(() => size(doc), [doc]), state = useMemo(() => treeState(doc), [doc]);
   const [question, setQuestion] = useState(plan.question), [all, setAll] = useState(plan.all), [keys, setKeys] = useState(plan.keys);
   useEffect(() => { Object.assign(plan, { question, all, keys }); }, [question, all, keys]);
   const sites = question === "sites", tree = useMemo(() => branchTree(doc), [doc]), chosen = chosenNames(tree, keys), count = tree ? inner(tree).length : 0;
@@ -92,7 +94,7 @@ export function TestStep() {
     }
     go("/analyze/results");
   };
-  const blocked = sites ? null : !all && !chosen.length ? "Choose at least one branch first." : again ? "You already ran this. The result is saved." : null;
+  const blocked = gard.run.busy ? "Wait for the recombination check, or cancel it." : sites ? null : !all && !chosen.length ? "Choose at least one branch first." : again ? "You already ran this. The result is saved." : null;
   return <>
     <StepHead title={run.busy ? "The test is running" : "What do you want to know?"}>{run.busy ? "Keep this tab open. You can work in other tabs meanwhile." : "Each question has its own test. You can run both, one after the other."}</StepHead>
     {run.error && <Notice level="stop" live title="The test didn't finish" actions={<button className="btn" onClick={files}>Get files for command-line HyPhy</button>}><p>{run.error} Your alignment and tree are safe.</p></Notice>}
@@ -102,13 +104,13 @@ export function TestStep() {
           <label className="option"><input type="radio" name="question" checked={sites} onChange={() => setQuestion("sites")} /><span><strong>Which sites show episodic selection?</strong><br /><span className="muted">Looks at every codon and points to positions in the protein. Test: MEME.</span></span></label>
           <label className="option"><input type="radio" name="question" checked={!sites} onChange={() => setQuestion("branches")} /><span><strong>Which branches show episodic selection?</strong><br /><span className="muted">Looks at species and their ancestors, and points to branches of the tree. Test: aBSREL.</span></span></label></fieldset>
         {!sites && !!doc.branchRuns.length && <Notice level="caution" title="You have already seen a branch result" actions={<button className="btn" onClick={() => go("/analyze/results")}>See the results</button>}><p>If you now pick branches because they looked promising, the new p-values will look stronger than they are. Every run is kept and appears in your report.</p></Notice>}
+        <RecombinationPanel test={gard} />
         {!sites && <BranchChooser all={all} setAll={setAll} keys={keys} setKeys={setKeys} />}
         <section className="panel"><dl className="facts"><div><dt>Sequences</dt><dd>{s.sequences}</dd></div><div><dt>Codon sites</dt><dd>{s.codons.toLocaleString("en")}</dd></div><div><dt>Masked</dt><dd>{doc.masked.length}</dd></div><div><dt>Rough time</dt><dd>{roughTime(guess)}</dd></div></dl>
           {sites && <fieldset><legend>How strict should the test be?</legend>
             {[[0.1, "Standard (p ≤ 0.1)", "HyPhy's default for MEME."], [0.05, "Stricter (p ≤ 0.05)", "Fewer chance findings, but more real ones missed."]].map(([v, t, why]) => <label key={v} className="option"><input type="radio" name="p" checked={doc.threshold === v} onChange={() => edit("test", `Set the threshold to p = ${v}.`, () => ({ threshold: v as number }))} /><span><strong>{t}</strong><br /><span className="muted">{why}</span></span></label>)}</fieldset>}
           {!sites && <p className="muted">The cut-off is p ≤ 0.05 after correcting for the number of branches tested. That is aBSREL's standard.</p>}</section>
         {large && <Notice level="caution" title="This is a large analysis for a browser" actions={<button className="btn" disabled={!sites && !!blocked} onClick={files}>Get files for command-line HyPhy</button>}><p>It could take hours or run out of memory. You can still try and cancel at any time. For a sure result, ask a colleague to run the exported files with HyPhy, then open the result here.</p></Notice>}
-        <Notice level="caution" title="Recombination is not checked"><p>If parts of this gene have different histories, the test can report false signals. This matters most for viruses, bacteria and immune genes.</p></Notice>
         {sites && doc.result && <Notice level="ok" title="This test has already been run" actions={<button className="btn" onClick={() => go("/analyze/results")}>See the results</button>} />}
         {sites && isPristineExample(doc) && !doc.result && <Notice level="ok" title="Short on time?" actions={<button className="btn" onClick={async () => { try { const result = await savedExampleResult(doc.example as Example); edit("test", "Opened the saved MEME result for this example.", () => ({ result })); go("/analyze/results"); } catch (e) { run.setError(message(e)); } }}>Open the saved result</button>}><p>This example was run in advance with the same settings.</p></Notice>}
         {!sites && all && !again && isPristineExample(doc) && EXAMPLES[doc.example as Example].branches && <Notice level="ok" title="Short on time?" actions={<button className="btn" onClick={async () => { try { const saved = await savedExampleBranches(doc.example as Example); edit("test", "Opened the saved aBSREL result for this example.", (d) => ({ branchRuns: [...d.branchRuns, ...saved] })); go("/analyze/results"); } catch (e) { run.setError(message(e)); } }}>Open the saved result</button>}><p>Every branch of this example was tested in advance.</p></Notice>}
@@ -140,10 +142,11 @@ function SiteResults() {
     <StepHead title={findings(doc)}>{r.parsed.method}, p ≤ {doc.threshold}, all branches. HyPhy {r.parsed.hyphy}. {plural(r.parsed.sequences, "sequence")}, {plural(r.parsed.codons, "codon")}{from.masked ? `, ${from.masked} masked` : ""}.{from.origin === "example" ? " Saved example result." : ""}</StepHead>
     <div className="two"><section className="panel">
       <SitePlot sites={tested} threshold={doc.threshold} selected={selected} onSelect={setSelected} />
+      <FigureButtons name={`${baseName(doc)}_sites`} width={720} figure={<SitePlot sites={tested} threshold={doc.threshold} selected={null} width={720} />} notes={[`Evidence of episodic selection at each codon site. ${r.parsed.method}, HyPhy ${r.parsed.hyphy}. Large green points are at or below p = ${doc.threshold}.`]} />
       {current && <SiteCard site={current} threshold={doc.threshold} masked={masked.has(current.site)} />}
       {rows.length ? <AlignmentGrid rows={rows} codeId={doc.codeId} masked={masked} hits={hitSet} selected={selected} onSelect={setSelected} /> : <p className="muted">This file doesn't include the alignment. To see the codons, open the result again and add the alignment.</p>}
     </section><section className="stack">
-        <Notice level="caution" title="Recombination was not checked."><p>Recombination can produce false signals of selection.</p></Notice>
+        <RecombinationNote offer />
         <div className="panel"><h2>Before you report this</h2><ul className="notes">{caveats(doc).map((c) => <li key={c}>{c}</li>)}</ul></div>
         <div className="row"><button className="btn primary" onClick={() => exportZip(doc, log)}>Download everything</button><button className="btn" onClick={() => go("/analyze/report")}>Printable report</button></div>
         <p className="small muted">The download holds the alignment, tree, every HyPhy result, tables, methods text and change log.</p>
