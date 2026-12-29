@@ -26,11 +26,11 @@ export function StepHead({ title, children }: { title: ReactNode; children?: Rea
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   return <div className="step-head"><h1 ref={ref} tabIndex={-1}>{title}</h1>{children && <p>{children}</p>}</div>;
 }
-export function FileButton({ label, accept, onFile, className = "btn" }: { label: string; accept: string; onFile: (f: File) => void; className?: string }) {
+export function FileButton({ label, accept, onFile, onFiles, className = "btn" }: { label: string; accept: string; onFile?: (f: File) => void; onFiles?: (f: File[]) => void; className?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   return <>
     <button type="button" className={className} onClick={() => ref.current!.click()}>{label}</button>
-    <input ref={ref} type="file" hidden accept={accept} aria-label={label} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); }} />
+    <input ref={ref} type="file" hidden multiple={!!onFiles} accept={accept} aria-label={label} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) { onFiles?.(f); onFile?.(f[0]); } }} />
   </>;
 }
 export const plural = (n: number, word: string, many = word + "s") => `${n.toLocaleString("en")} ${n === 1 ? word : many}`;

@@ -52,7 +52,7 @@ export function check(input: Seq[], codeId: number): Issue[] {
       continue;
     }
     if (s.dna.length % 3) {
-      add("stop", "frame", `${s.name} doesn't divide into whole codons`, `It has ${s.dna.length} bases, ${s.dna.length % 3} more than a multiple of 3. It may be incomplete, or bases may be missing. CodonTrail won't guess the fix. MACSE, a free aligner that handles frameshifts, can help you find it.`, [s.id], [exclude(s)]);
+      add("stop", "frame", `${s.name} doesn't divide into whole codons`, `It has ${s.dna.length} bases, ${s.dna.length % 3} more than a multiple of 3. It may be incomplete, or bases may be missing. CodonTrail won't guess the fix. MACSE, a free aligner that handles frameshifts, can help you find it.${s.source ? "" : " If this is a whole mRNA, import its GenBank file instead, and CodonTrail will cut out the coding part."}`, [s.id], [exclude(s)]);
       continue;
     }
     usable.push(s);
@@ -65,7 +65,7 @@ export function check(input: Seq[], codeId: number): Issue[] {
       add("caution", "code", "The genetic code may be wrong", `${stops.length} of ${usable.length} sequences have stop codons inside them, but none do with the code “${better.name}”. Use it only if it fits your organisms and gene.`, [], [{ do: "code", codeId: better.id, label: "Switch the genetic code" }, { do: "accept", label: "Keep the current code" }]);
   }
   for (const { s, at } of stops)
-    add("stop", "stop", `Stop codon inside ${s.name}, codon ${at.slice(0, 3).join(", ")}${at.length > 3 ? ` and ${at.length - 3} more` : ""}`, "A working gene should not stop here. The sequence may be a pseudogene, start in the wrong frame, or use a different genetic code.", [s.id], [exclude(s)]);
+    add("stop", "stop", `Stop codon inside ${s.name}, codon ${at.slice(0, 3).join(", ")}${at.length > 3 ? ` and ${at.length - 3} more` : ""}`, `A working gene should not stop here. The sequence may be a pseudogene, start in the wrong frame, or use a different genetic code.${s.source ? " A few proteins, called selenoproteins, use the stop codon TGA for an extra amino acid, which this test can't read." : " If this is a whole mRNA, import its GenBank file instead, and CodonTrail will cut out the coding part."}`, [s.id], [exclude(s)]);
 
   const by = (key: (s: Seq) => string) => {
     const groups = new Map<string, Seq[]>();

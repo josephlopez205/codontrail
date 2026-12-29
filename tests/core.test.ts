@@ -5,6 +5,9 @@ import { branchHold, branchHoldSummary, branchName, branchNewick, branchProgress
 import { check, trimFinalStops } from "../src/core/checks";
 import { CODES, getCode, translate, translateCodon } from "../src/core/codes";
 import { parseFasta, prepare, safeName, type Seq } from "../src/core/fasta";
+import { compareProtein, geneList, longest, parseGenBank, parseLocation, pick, reverseComplement, suggest } from "../src/core/genbank";
+import { methods } from "../src/core/methods";
+import { fromGenBank, readSequences } from "../src/core/start";
 import { formatP } from "../src/ui/SitePlot";
 import { compare, sameBranching } from "../src/core/holdup";
 import { parseSections } from "../src/core/engine";
@@ -245,5 +248,69 @@ describe("recombination check", () => {
   it("puts the sites of each section back in place", () => {
     const meme = JSON.parse(readFileSync("public/example/meme.json", "utf8")), r = parseSections(JSON.stringify({ sections: [{ from: 1, to: 130, meme }, { from: 131, to: 260, meme }] }));
     expect(r.sites).toHaveLength(260); expect(r.sites[130].site).toBe(131); expect(r.sites[130].p).toBe(r.sites[0].p); expect(r.codons).toBe(260);
+  });
+});
+
+describe("GenBank files", () => {
+  const read = (n: string) => readFileSync(`tests/fixtures/${n}.gb`, "utf8");
+  const record = (cds: string, seq: string, more = "") => `LOCUS       TEST1 ${seq.length} bp DNA linear\nVERSION     TEST1.1\n  ORGANISM  Testus testus\nFEATURES             Location/Qualifiers\n     source          1..${seq.length}\n     CDS             ${cds}\n                     /gene="ABC"\n${more}ORIGIN\n        1 ${seq.toLowerCase()}\n//\n`;
+  const one = (cds: string, seq: string, more = "") => parseGenBank(record(cds, seq, more))[0].codings[0];
+  it("reads every kind of position", () => {
+    expect(parseLocation("complement(join(1..3,7..9))")!.pieces).toEqual([{ from: 7, to: 9, back: true }, { from: 1, to: 3, back: true }]);
+    expect(parseLocation("join(complement(7..9),complement(1..3))")!.pieces).toEqual(parseLocation("complement(join(1..3,7..9))")!.pieces);
+    expect(parseLocation("complement(<1..9)")).toMatchObject({ openStart: false, openEnd: true });
+    for (const odd of ["J00194.1:1..9", "order(1..3,7..9)", "1^2", "(1.3)..9", "9..1", "0..9", ""]) expect(parseLocation(odd)).toBeNull();
+    expect(reverseComplement("ACGTRN")).toBe("NYACGT");
+  });
+  it("joins pieces and reads the opposite strand", () => {
+    expect(one("join(3..5,9..14)", "ccATGgggGCCTGAcc").dna).toBe("ATGGCCTGA");
+    expect(one("complement(3..11)", "gg" + reverseComplement("ATGGCCTGA") + "gg").dna).toBe("ATGGCCTGA");
+    expect(one("join(3..5,\n                     9..14)", "ccATGgggGCCTGAcc").dna).toBe("ATGGCCTGA");
+  });
+  it("removes loose bases only where the record says so", () => {
+    expect(one("<1..8", "CCGCCTGA", "                     /codon_start=3\n")).toMatchObject({ dna: "GCCTGA" });
+    expect(one("1..>8", "ATGGCCTG")).toMatchObject({ dna: "ATGGCC" });
+    expect(one("1..8", "ATGGCCTG")).toMatchObject({ dna: "ATGGCCTG", notes: [] }); // left for the Check step
+  });
+  it("compares with the record's own protein", () => {
+    expect(compareProtein("TTGGCCTGA", 1, "MA")).toBe("same");
+    expect(compareProtein("ATGGCCGCC", 1, "MAV")).toBe(1);
+    expect(compareProtein("ATGGCC", 1, "")).toBe("none");
+  });
+  it("says why a record can't be used", () => {
+    expect(parseGenBank("LOCUS       NC_1  900 bp DNA\nFEATURES\n     CDS             1..9\nCONTIG      join(X1:1..900)\n//\n")[0].problem).toMatch(/GenBank \(full\)/);
+    expect(parseGenBank("LOCUS       NP_1  90 aa linear\nORIGIN\n        1 mkv\n//\n")[0].problem).toMatch(/protein record/);
+    expect(parseGenBank(record("1..9", "ATGGCCTGA", "                     /pseudo\n"))[0].problem).toMatch(/pseudogene/);
+    expect(one("1..9", "ATGGCCTGA", "                     /transl_table=27\n").problem).toMatch(/genetic code 27/);
+    expect(one("1..9", "ATGGCCTGA", "                     /transl_table=11\n")).toMatchObject({ problem: null, codeId: 1 });
+  });
+  it("cuts the coding part out of real mRNAs and names the sequences by species", () => {
+    const r = parseGenBank(read("lysozyme-mrna")), p = pick(r, suggest(r, null)), { doc, log } = fromGenBank(p, "LYZ");
+    expect(r.flatMap((x) => x.codings.map((c) => c.protein))).toEqual(Array(7).fill("same"));
+    expect(doc.seqs.map((s) => s.name)).toEqual(["Homo_sapiens", "Pan_troglodytes", "Macaca_mulatta", "Mus_musculus", "Rattus_norvegicus", "Bos_taurus", "Canis_lupus_familiaris"]);
+    expect(doc.seqs[0]).toMatchObject({ source: { accession: "NM_000239.3", gene: "LYZ", where: "bases 29 to 475", of: 1490 } });
+    expect(levels(trimFinalStops(doc.seqs, 1).seqs)).toEqual([]); expect(log.join(" ")).toMatch(/NM_000239\.3, bases 29 to 475/);
+  });
+  it("finds one gene in whole mitochondrial genomes, with the right genetic code", () => {
+    const r = ["human", "chimp", "mouse"].flatMap((n) => parseGenBank(read(`mitochondrion-${n}`)));
+    expect(r.map((x) => x.codings.length)).toEqual([13, 13, 13]); expect(r.flatMap((x) => x.codings).every((c) => c.protein === "same" && c.dna.length % 3 === 0)).toBe(true);
+    expect(suggest(r, null)).toEqual([null, null, null]); expect(geneList(r)[0].records).toBe(3);
+    for (const g of ["ND6", "nd1", "CYTB"]) { const p = pick(r, suggest(r, g)); expect(p.codes).toEqual([2]); expect(levels(trimFinalStops(fromGenBank(p, g).doc.seqs, 2).seqs, 2)).toEqual([]); }
+  });
+  it("adds the accession when a species repeats, and leaves versions of a gene to the user", () => {
+    const two = record("1..9", "ATGGCCTGA", "     CDS             1..6\n                     /gene=\"ABC\"\n"), r = parseGenBank(two + two.replaceAll("TEST1", "TEST2"));
+    expect(suggest(r, "ABC")).toEqual([null, null]); expect(r.map((x) => longest(x, "abc"))).toEqual([0, 0]);
+    expect(pick(r, [0, 0]).records.map((x) => x.header)).toEqual(["Testus_testus_TEST1_1", "Testus_testus_TEST2_1"]);
+    expect(pick(r, [0, "out"]).records.map((x) => x.header)).toEqual(["Testus_testus"]);
+  });
+  it("tells files apart by content and refuses a mixture", () => {
+    const f = { name: "a.txt", text: ">a\nATG" }, g = { name: "b.txt", text: record("1..9", "ATGGCCTGA") };
+    expect(readSequences([f, f])).toMatchObject({ fasta: [{ header: "a" }, { header: "a" }] }); expect(readSequences([g])).toHaveProperty("genbank");
+    expect(() => readSequences([f, g])).toThrow(/mix GenBank \(b\.txt\)/); expect(() => readSequences([f, { name: "c.txt", text: "hello" }])).toThrow(/^c\.txt: /);
+  });
+  it("puts accession numbers in the methods text", () => {
+    const r = parseGenBank(read("lysozyme-mrna")), { doc } = fromGenBank(pick(r, suggest(r, null)), "LYZ"), meme = readFileSync("public/example/meme.json", "utf8");
+    const d = { ...doc, rows: doc.seqs.map((s) => ({ id: s.id, name: s.name, codons: [] })), result: { json: meme, parsed: parseMeme(meme), settings: { sequences: 7, codons: 148, masked: 0, tree: "", code: "", seconds: 1, date: "", origin: "run" as const } } };
+    expect(methods(d)!.text).toMatch(/from 7 species \(GenBank accession numbers NM_000239\.3, .*NM_001300876\.1\)/); expect(methods(d)!.text).toMatch(/the records call it LYZ, Lyz2, Lyc2/);
   });
 });

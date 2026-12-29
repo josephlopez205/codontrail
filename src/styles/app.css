@@ -118,6 +118,10 @@ tr.on td { background: var(--blaze); color: var(--on-blaze); } tr.on .muted { co
 .scroll { overflow: auto; } .scroll.tall { max-height: 340px; } .scroll.tall th { position: sticky; top: 0; }
 .tag { display: inline-block; font: 600 14px/20px var(--font-text); padding: 2px 8px; border-radius: var(--radius-sm); background: var(--sunken); color: var(--ink); }
 .tag.ok { background: var(--forest-soft); } .tag.caution { background: var(--caution-soft); } .tag.stop { background: var(--stop-soft); }
+.scroll.long { max-height: 620px; }
+.records { min-width: 760px; } .records td { vertical-align: top; } .records td:nth-child(4) { min-width: 190px; } .records select { width: 100%; max-width: 280px; } .records tr.out .mono { color: var(--ink-muted); text-decoration: line-through; }
+.tick { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0 -8px -10px; cursor: pointer; } .tick input { width: 20px; height: 20px; accent-color: var(--forest); }
+.kept { position: relative; display: block; height: 12px; margin: 6px 0 4px; border-radius: var(--radius-sm); background: var(--sunken); border: 1px solid var(--control); overflow: hidden; } .kept i { position: absolute; inset-block: 0; min-width: 3px; background: var(--forest); }
 .plain { list-style: none; padding: 0; } .notes { padding-left: 20px; display: grid; gap: 8px; }
 
 .grid { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
@@ -173,6 +177,9 @@ tr.on td { background: var(--blaze); color: var(--on-blaze); } tr.on .muted { co
   .trail a, .trail span { font-size: 0; width: 100%; } .trail li:last-child { flex: 0 0 24px; }
   .trail { padding-bottom: 0; } .step-count { display: block; padding: 0 var(--space-4); font-weight: 600; font-size: 15px; color: var(--ink-muted); margin-top: -4px; }
   .panel, .report article { padding: var(--space-4); }
+  .records { min-width: 0; } .records thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .records, .records tbody { display: block; } .records tr { display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .records td { border: 0; padding: 4px 0; grid-column: 2; } .records .use { grid-column: 1; grid-row: 1; } .records td:empty { display: none; } .records td[data-label]:not(:empty)::before { content: attr(data-label); color: var(--ink-muted); font-size: 14px; }
   .page.guide h1 { font-size: 36px; line-height: 40px; }
   .sign nav { gap: var(--space-4); }
   .recipe { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-3); } .recipe li::after { display: none; }

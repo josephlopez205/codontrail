@@ -4,15 +4,17 @@ import type { Fix, Issue } from "../core/checks";
 import { CODES, getCode } from "../core/codes";
 import { alignCodons, Cancelled } from "../core/engine";
 import { divergence, GAP, type Row } from "../core/align";
-import { exampleInput, fromFasta, fromResult, isAbsrel, trimLog, type Example } from "../core/start";
+import type { GbRecord } from "../core/genbank";
+import { exampleInput, fromRecords, fromResult, isAbsrel, readSequences, trimLog, type Example } from "../core/start";
 import { useStore } from "../core/store";
 import { parseNewick, tips } from "../core/tree";
 import { StepFoot, useRun } from "../pages/Analyze";
+import { GenBankStep } from "./GenBank";
 import { go } from "../router";
 import { AlignmentGrid } from "../ui/AlignmentGrid";
 import { FileButton, Notice, plural, StepHead, Why } from "../ui/bits";
 
-const FASTA = ".fa,.fasta,.fas,.fna,.ffn,.cds,.txt,.seq", TREE = ".nwk,.newick,.tree,.tre,.treefile,.nex,.txt";
+const FASTA = ".fa,.fasta,.fas,.fna,.ffn,.cds,.txt,.seq", GENBANK = ".gb,.gbk,.gbff,.genbank,.gbwithparts,.gp", TREE = ".nwk,.newick,.tree,.tre,.treefile,.nex,.txt";
 const read = async (f: File) => { if (f.size > 50e6) throw new Error("This file is larger than 50 MB. CodonTrail works on one gene at a time."); return f.text(); };
 const message = (e: unknown) => (e instanceof Error ? e.message : "This file could not be read.");
 
@@ -26,32 +28,40 @@ export function ImportStep() {
   const { doc, start, edit, clear } = useStore();
   const [error, setError] = useState(""), [pasting, setPasting] = useState(false), [pasted, setPasted] = useState(""), [over, setOver] = useState(false);
   const [codeId, setCodeId] = useState(doc.codeId), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false);
-  const has = doc.seqs.length > 0;
+  const has = doc.seqs.length > 0, [found, setFound] = useState<{ records: GbRecord[]; title: string } | null>(null);
   const attempt = async (work: () => Promise<void> | void) => { setError(""); setBusy(true); try { await work(); } catch (e) { setError(message(e)); } finally { setBusy(false); } };
-  const load = (text: string, title: string) => { const r = fromFasta(text, title, codeId); start(r.doc, "import", r.log); setPasting(false); setPasted(""); };
-  const file = (f: File) => attempt(async () => load(await read(f), f.name));
+  const load = (files: { name: string; text: string }[], title: string) => {
+    const r = readSequences(files);
+    if ("genbank" in r) { setFound({ records: r.genbank, title }); return; }
+    const made = fromRecords(r.fasta, title, codeId); start(made.doc, "import", made.log); setPasting(false); setPasted("");
+  };
+  const open = (files: File[]) => attempt(async () => {
+    if (files.reduce((n, f) => n + f.size, 0) > 50e6) throw new Error("These files add up to more than 50 MB. CodonTrail works on one gene at a time.");
+    load(await Promise.all(files.map(async (f) => ({ name: f.name, text: await read(f) }))), files.length === 1 ? files[0].name : `${files.length} files`);
+  });
   const addTree = (f: File) => attempt(async () => {
     const tree = parseNewick(await read(f));
     edit("import", `Added a tree with ${tips(tree).length} tips from ${f.name}.`, () => ({ tree, treeSource: "yours", decisions: {}, ...noResult }));
   });
+  if (found && !has) return <GenBankStep {...found} onCancel={() => setFound(null)} />;
   return <>
-    <StepHead title={has ? "Your sequences are in" : "Bring your sequences"}>{has ? "Check that the list looks right, then continue." : "You need the coding DNA (CDS) of one gene, from at least 3 species. It doesn't have to be aligned."}</StepHead>
+    <StepHead title={has ? "Your sequences are in" : "Bring your sequences"}>{has ? "Check that the list looks right, then continue." : "You need the coding DNA (CDS) of one gene, from at least 3 species. FASTA and GenBank files both work, and nothing has to be aligned."}</StepHead>
     {error && <Notice level="stop" live title="That didn't work"><p>{error}</p></Notice>}
     {hasResult(doc) && !has && <Notice level="caution" title={`You have a result open: ${doc.title}`} actions={<button className="btn" onClick={() => go("/analyze/results")}>Go to the result</button>}><p>Importing sequences starts a new analysis and closes it.</p></Notice>}
-    {!has && <div className={`drop ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) file(f); }}>
-      <h2>Drop a FASTA file here</h2><p className="muted">Nothing is uploaded. The file is read by this page, on your computer.</p>
-      <div className="row center"><FileButton className="btn primary" label="Choose a file" accept={FASTA} onFile={file} /><button className="btn" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>Paste sequences</button></div>
-      {pasting && <form className="paste" onSubmit={(e) => { e.preventDefault(); attempt(() => load(pasted, "pasted sequences")); }}><label htmlFor="paste">Sequences in FASTA format</label>
+    {!has && <div className={`drop ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = [...e.dataTransfer.files]; if (f.length) open(f); }}>
+      <h2>Drop your sequence files here</h2><p>FASTA or GenBank. Add one file, or one for each species.</p><p className="muted">Nothing is uploaded. This page reads the files on your computer.</p>
+      <div className="row center"><FileButton className="btn primary" label="Choose files" accept={`${FASTA},${GENBANK}`} onFiles={open} /><button className="btn" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>Paste sequences</button></div>
+      {pasting && <form className="paste" onSubmit={(e) => { e.preventDefault(); attempt(() => load([{ name: "pasted text", text: pasted }], "pasted sequences")); }}><label htmlFor="paste">Sequences in FASTA or GenBank format</label>
         <textarea id="paste" rows={8} spellCheck={false} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={">Homo_sapiens\nATGGCC...\n>Pan_troglodytes\nATGGCC..."} /><button className="btn primary" disabled={!pasted.trim()}>Import pasted sequences</button></form>}
     </div>}
     <div className="field"><label htmlFor="code">Genetic code</label>
       <select id="code" value={has ? doc.codeId : codeId} onChange={(e) => { const id = Number(e.target.value); setCodeId(id); if (has) edit("import", [`Changed the genetic code to ${getCode(id).name}.`, ...trimLog({ ...doc, codeId: id })], (d) => ({ codeId: id, accepted: [], ...resetAlignment(d) })); }}>
         {CODES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-      <p className="small muted">Keep “Standard” for genes in the cell nucleus. Change it for mitochondrial genes and a few unusual organisms.</p></div>
+      <p className="small muted">Keep “Standard” for genes in the cell nucleus. Change it for mitochondrial genes and a few unusual organisms.{!has && " GenBank files set this for you."}</p></div>
     {has && <>
       <section className="panel"><div className="row between"><h2>{plural(doc.seqs.length, "sequence")}</h2><span className="muted">{doc.title}</span></div>
         <div className="scroll tall" tabIndex={0} role="region" aria-label="Sequence list"><table><thead><tr><th>Name</th><th className="num">Bases</th><th>Starts with</th></tr></thead><tbody>
-          {doc.seqs.map((s) => <tr key={s.id}><td className="mono">{s.name}{s.name !== s.original && <span className="small muted"> (was {s.original})</span>}{doc.excluded.includes(s.id) && <span className="tag"> Excluded</span>}</td><td className="num">{s.dna.length.toLocaleString("en")}</td><td className="mono">{s.dna.slice(0, 15)}{s.dna.length > 15 && "…"}</td></tr>)}
+          {doc.seqs.map((s) => <tr key={s.id}><td className="mono">{s.name}{s.name !== s.original && <span className="small muted"> (was {s.original})</span>}{s.source && <span className="small muted"> {s.source.gene}, {s.source.accession}</span>}{doc.excluded.includes(s.id) && <span className="tag"> Excluded</span>}</td><td className="num">{s.dna.length.toLocaleString("en")}</td><td className="mono">{s.dna.slice(0, 15)}{s.dna.length > 15 && "…"}</td></tr>)}
         </tbody></table></div></section>
       <section className="panel"><h2>Tree <span className="muted">(optional)</span></h2>
         <p>{doc.tree && doc.treeSource === "yours" ? `Added, with ${plural(tips(doc.tree).length, "tip")}. You'll match its names to your sequences in step 5.` : "If you have a tree of these species, add it now or in step 5. CodonTrail can also build one for you."}</p>
@@ -59,7 +69,7 @@ export function ImportStep() {
     </>}
     {!has && <section className="panel"><h2>Or practice with an example</h2><div className="choices">
       {EXAMPLE_CARDS.map(([which, name, why]) => <div key={which} className="stack"><p><strong>{name}.</strong> {why}</p><div className="row"><button className="btn" disabled={busy} onClick={() => attempt(async () => { const r = await exampleInput(which); start(r.doc, "import", r.log); })}>Use the {name.toLowerCase()} example</button></div></div>)}</div></section>}
-    {!has && <><Why title="Where do I find coding sequences?"><p>On NCBI, open the gene, choose <strong>Orthologs</strong>, select your species and download the <strong>CDS</strong> as FASTA. On Ensembl, open the gene, choose <strong>Orthologues</strong> and download the CDS sequences. Pick one sequence per species.</p></Why>
+    {!has && <><Why title="Where do I find coding sequences?"><p>On NCBI, open the gene, choose <strong>Orthologs</strong>, select your species and download the <strong>CDS</strong> as FASTA. On Ensembl, open the gene, choose <strong>Orthologues</strong> and download the CDS sequences. Pick one sequence per species.</p><p>You can also use whole NCBI nucleotide records, such as an mRNA. Open the record, choose <strong>Send to</strong>, then <strong>File</strong>, and pick <strong>GenBank (full)</strong> as the format. CodonTrail finds the coding part in it.</p></Why>
       <OpenResult /></>}
     {has && <div className="row">{confirm ? <><span>Delete this analysis from this browser?</span><button className="btn" onClick={() => clear().then(() => go("/analyze/import"))}>Delete it</button><button className="btn quiet" onClick={() => setConfirm(false)}>Keep it</button></> : <button className="btn quiet" onClick={() => setConfirm(true)}>Start over with other sequences</button>}</div>}
     <StepFoot next={has ? { label: "Check the sequences", to: "check" } : undefined} />

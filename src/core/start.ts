@@ -1,8 +1,10 @@
 import { EMPTY, withAlignment, type Doc } from "./analysis";
 import { inner, parseAbsrel, type BranchRun } from "./branches";
 import { trimFinalStops } from "./checks";
+import { getCode } from "./codes";
 import { alignCodons } from "./engine";
-import { parseFasta, prepare } from "./fasta";
+import { parseFasta, prepare, type FastaRecord } from "./fasta";
+import { isGenBank, parseGenBank, withSources, type GbRecord, type Picked } from "./genbank";
 import { parseMeme } from "./meme";
 import { parseGard, type Recombination } from "./recombination";
 import { parseNewick } from "./tree";
@@ -10,10 +12,27 @@ import { parseNewick } from "./tree";
 const stopNote = (names: string[]) => (names.length ? [`Removed the final stop codon from ${names.length} sequence${names.length === 1 ? "" : "s"}: ${names.join(", ")}.`] : []);
 export const trimLog = (d: Pick<Doc, "seqs" | "excluded" | "codeId">) => stopNote(trimFinalStops(d.seqs.filter((s) => !d.excluded.includes(s.id)), d.codeId).trimmed);
 
-export function fromFasta(text: string, title: string, codeId: number): { doc: Doc; log: string[] } {
-  const { seqs, log } = prepare(parseFasta(text));
+export const fromFasta = (text: string, title: string, codeId: number) => fromRecords(parseFasta(text), title, codeId);
+export function fromRecords(records: FastaRecord[], title: string, codeId: number): { doc: Doc; log: string[] } {
+  const { seqs, log } = prepare(records);
   const doc = { ...EMPTY, title, codeId, seqs };
   return { doc, log: [`Imported ${seqs.length} sequence${seqs.length === 1 ? "" : "s"} from ${title}.`, ...log, ...trimLog(doc)] };
+}
+
+/** Sorts files by what they hold, whatever they are called. Every file must be of one kind. */
+export function readSequences(files: { name: string; text: string }[]): { fasta: FastaRecord[] } | { genbank: GbRecord[] } {
+  const inFile = <T,>(f: { name: string; text: string }, work: (t: string) => T): T => {
+    try { return work(f.text); } catch (e) { throw files.length > 1 && e instanceof Error ? new Error(`${f.name}: ${e.message}`) : e; }
+  };
+  const gb = files.filter((f) => isGenBank(f.text));
+  if (gb.length === files.length) return { genbank: gb.flatMap((f) => parseGenBank(f.text)) };
+  const fasta = files.filter((f) => !gb.includes(f)).flatMap((f) => inFile(f, parseFasta));
+  if (gb.length) throw new Error(`These files mix GenBank (${gb[0].name}) and FASTA (${files.find((f) => !gb.includes(f))!.name}). Choose one kind at a time.`);
+  return { fasta };
+}
+export function fromGenBank(picked: Picked, title: string): { doc: Doc; log: string[] } {
+  const { seqs, log } = prepare(picked.records), doc = { ...EMPTY, title, codeId: picked.codes[0], seqs: withSources(seqs, picked.sources) };
+  return { doc, log: [`Imported ${seqs.length} coding sequence${seqs.length === 1 ? "" : "s"} from GenBank records.`, ...picked.log, ...(doc.codeId === 1 ? [] : [`Set the genetic code to ${getCode(doc.codeId).name}, as the records say.`]), ...log, ...trimLog(doc)] };
 }
 
 async function text(path: string): Promise<string> {

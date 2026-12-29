@@ -72,6 +72,7 @@ export function exportZip(d: Doc, log: LogEntry[], chosen?: ReadonlySet<string> 
     files["alignment.fasta"] = alignmentFasta(d, true);
     if (d.masked.length) files["alignment_before_masking.fasta"] = alignmentFasta(d, false);
   }
+  if (d.seqs.some((s) => s.source)) files["sources.csv"] = "name,species,accession,gene,taken_from,record_length,used\n" + d.seqs.map((s) => [s.name, s.source?.organism ?? "", s.source?.accession ?? "", s.source?.gene ?? "", s.source?.where ?? "", String(s.source?.of ?? ""), d.excluded.includes(s.id) || d.dropped.includes(s.id) ? "no" : "yes"].map(quote).join(",")).join("\n") + "\n";
   const tree = namedNewick(d);
   if (tree) {
     files["tree.nwk"] = tree;

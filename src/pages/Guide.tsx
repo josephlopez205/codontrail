@@ -2,9 +2,10 @@ import { Link, useTitle } from "../router";
 
 const PARTS: [string, string, React.ReactNode][] = [
   ["before", "Before you start", <>
-    <p>You need the <strong>coding sequence (CDS)</strong> of one gene from several species, in one FASTA file. FASTA is plain text: a line with <code>&gt;</code> and a name, then the bases.</p>
+    <p>You need the <strong>coding sequence (CDS)</strong> of one gene from several species, as FASTA or GenBank files. You can choose several files at once. FASTA is plain text: a line with <code>&gt;</code> and a name, then the bases.</p>
     <pre>{">Homo_sapiens\nATGAAGGCTCTCATTGTT...\n>Pan_troglodytes\nATGAAGGCTCTCATTGTT..."}</pre>
-    <ul><li>Use the same gene in every species, not a related copy of it.</li><li>Use one sequence per species. For several samples of one species, a different kind of test fits better.</li><li>Three sequences is the minimum. Ten or more gives a fairer chance of finding something.</li><li>Leave out introns. Download “CDS”, not “gene” or “mRNA”.</li></ul></>],
+    <ul><li>Use the same gene in every species, not a related copy of it.</li><li>Use one sequence per species. For several samples of one species, a different kind of test fits better.</li><li>Three sequences is the minimum. Ten or more gives a fairer chance of finding something.</li><li>In FASTA files, leave out introns and untranslated ends. Download “CDS”, not “gene” or “mRNA”.</li></ul>
+    <p><strong>GenBank files can hold more than the coding part.</strong> Each record says where its coding sequence is, so CodonTrail cuts it out, shows you what it kept and compares it with the protein in the record. This works for mRNAs, genes with introns and whole mitochondrial genomes. On NCBI, open the record, choose <strong>Send to</strong>, then <strong>File</strong>, and pick <strong>GenBank (full)</strong>.</p></>],
   ["checks", "What the checks mean", <>
     <dl className="terms"><div><dt>Stop codon inside a sequence</dt><dd>The gene appears to end too early. Common reasons are a pseudogene, a sequencing error, a wrong starting frame or the wrong genetic code. Look at the source record before you decide.</dd></div>
       <div><dt>Doesn't divide into whole codons</dt><dd>Bases come in threes. If one or two are left over, something is missing or extra. CodonTrail won't guess where. <a href="https://www.agap-ge2pop.org/macse/">MACSE</a> is a free aligner made for sequences with frameshifts.</dd></div>

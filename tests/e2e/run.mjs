@@ -1,8 +1,8 @@
-/* Drives the built app in Chrome. Usage: node tests/e2e/run.mjs <messy|example|saved|pages|large|holdup|branches|recombination> [screenshot folder]
+/* Drives the built app in Chrome. Usage: node tests/e2e/run.mjs <messy|example|saved|pages|large|holdup|branches|recombination|genbank> [screenshot folder]
    Needs `npm run build` first. Set CHROME to the browser's path if it isn't found. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
@@ -10,7 +10,7 @@ import puppeteer from "puppeteer-core";
 
 const [name, shots] = process.argv.slice(2);
 const chrome = process.env.CHROME ?? ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
-const port = { messy: 4301, example: 4302, saved: 4303, pages: 4304, large: 4305, holdup: 4306, branches: 4307, recombination: 4308 }[name], url = `http://127.0.0.1:${port}`;
+const port = { messy: 4301, example: 4302, saved: 4303, pages: 4304, large: 4305, holdup: 4306, branches: 4307, recombination: 4308, genbank: 4309 }[name], url = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, PORT: String(port) } });
 await new Promise((ok) => server.stdout.once("data", ok));
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 170_000 });
@@ -23,7 +23,7 @@ const shot = (n, full = true) => shots && page.screenshot({ path: join(shots, `$
 const click = async (text) => { const h = await page.waitForSelector(`::-p-xpath(//*[self::button or self::a or self::summary][contains(normalize-space(.), "${text}")][not(@disabled)])`, { visible: true, timeout: 15_000 }); await h.evaluate((e) => e.click()); };
 const title = (text, timeout = 15_000) => page.waitForFunction((t) => document.querySelector("h1")?.textContent.includes(t), { timeout }, text);
 const file = (n, text) => { const p = join(dir, n); writeFileSync(p, text); return p; };
-const choose = async (button, path) => { const [c] = await Promise.all([page.waitForFileChooser(), click(button)]); await c.accept([path]); };
+const choose = async (button, path) => { const [c] = await Promise.all([page.waitForFileChooser(), click(button)]); await c.accept([path].flat()); };
 const text = () => page.evaluate(() => document.body.innerText);
 const read = (p) => readFileSync(p, "utf8");
 
@@ -36,7 +36,7 @@ const journeys = {
     const fasta = [["human", s.human + "TAA"], ["tarsier/1", s.tarsier], ["cow", cut(s.cow)], ["sheep", cut(s.sheep)], ["rat", s.rat], ["mouse", s.mouse.toLowerCase()], ["chicken", s.chicken],
       ["broken", s.pig.slice(1)], ["pseudo", s.hare.slice(0, 30) + "TAG" + s.hare.slice(33)], ["twin", s.rat]].map(([n, d]) => `>${n}\n${d}\n`).join("");
     await page.goto(`${url}/analyze`); await title("Bring your sequences");
-    await choose("Choose a file", file("messy.fasta", fasta)); await title("Your sequences are in");
+    await choose("Choose files", file("messy.fasta", fasta)); await title("Your sequences are in");
     assert.match(await text(), /was tarsier\/1/);
     await shot("1-import"); await click("Check the sequences"); await title("2 problems to fix"); await shot("2-check");
     assert.equal(await page.$eval(".step-foot .primary", (b) => b.disabled), true);
@@ -74,6 +74,30 @@ const journeys = {
     assert.equal(await page.$$eval(".support", (s) => s.filter((t) => Number(t.textContent) >= 0 && Number(t.textContent) <= 1).length), 4); assert.match(await text(), /substitutions per site/);
     await click("Continue to the test"); await click("Run the test"); await page.waitForFunction(() => /site pattern [3-9] of/.test(document.body.innerText) || document.querySelector(".notice.stop"), { timeout: 60_000 }); assert.equal(await page.$(".notice.stop"), null); await click("Cancel the test"); await title("What do you want to know");
   },
+  /* GenBank records: mitochondrial genomes, unusable files, then seven mRNAs through a real test. */
+  async genbank() {
+    const fixture = (n) => join(process.cwd(), `tests/fixtures/${n}.gb`), rows = () => page.$$eval(".records tbody tr", (r) => r.map((x) => x.innerText.replace(/\s+/g, " ")));
+    const empty = file("chromosome.gb", "LOCUS       NC_000011  135086622 bp DNA linear\nVERSION     NC_000011.10\n  ORGANISM  Homo sapiens\nFEATURES             Location/Qualifiers\n     CDS             1..9\nCONTIG      join(NT_1:1..9)\n//\n");
+    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await shot("0-import");
+    await choose("Choose files", [fixture("lysozyme-mrna"), join(process.cwd(), "public/example/lysozyme.fasta")]); await page.waitForFunction(() => /mix GenBank/.test(document.body.innerText));
+    await choose("Choose files", empty); await title("No coding sequence to use"); assert.match(await text(), /choose “GenBank \(full\)”/); await shot("1-unusable"); await click("Choose other files"); await title("Bring your sequences");
+    await choose("Choose files", [...["human", "chimp", "mouse"].map((n) => fixture(`mitochondrion-${n}`)), empty]); await title("Which gene do you want to compare?"); assert.match(await text(), /1 record can't be used/); await shot("2-gene");
+    await page.select("#gene", "ND6"); await title("Found the coding sequence in 3 records"); assert.match(await text(), /Vertebrate mitochondrial/); assert.match((await rows())[0], /Homo_sapiens NC_012920\.1 .*bases 14,149 to 14,673 of 16,569, read from the opposite strand Matches/); await shot("3-mito"); await page.evaluate(read("node_modules/axe-core/axe.min.js")); assert.deepEqual(await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }).then((r) => r.violations.map((v) => `${v.id}: ${v.nodes[0].html}`))), []);
+    await page.click('input[aria-label^="Use Mus_musculus"]'); await title("in 2 records"); await page.click('input[aria-label^="Use Mus musculus"]'); await title("in 3 records");
+    await click("Use these 3 coding sequences"); await title("Your sequences are in"); assert.equal(await page.$eval("#code", (s) => s.value), "2"); await click("Check the sequences"); await title("worth a look");
+    await click("Back"); await title("Your sequences are in"); await click("Start over with other sequences"); await click("Delete it"); await title("Bring your sequences");
+    await choose("Choose files", fixture("lysozyme-mrna")); await title("Found the coding sequence in 7 records"); assert.match(await text(), /The gene names differ/); assert.equal((await rows()).filter((r) => /Matches$/.test(r)).length, 7); await shot("4-mrna");
+    await page.setViewport({ width: 390, height: 844 }); await shot("5-phone"); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await page.setViewport({ width: 1280, height: 860 });
+    for (const n of ["Pan_troglodytes", "Rattus_norvegicus", "Canis_lupus_familiaris"]) await page.click(`input[aria-label^="Use ${n}"]`); // four species keep the real test short
+    await click("Use these 4 coding sequences"); await title("Your sequences are in"); assert.match(await text(), /LYZ, NM_000239\.3/); await page.reload(); await title("Your sequences are in"); await shot("6-imported");
+    await click("Check the sequences"); await title("worth a look"); await click("Continue to alignment"); await click("Align 4 sequences"); await title("Your codons are lined up"); await click("Review the alignment"); await page.waitForSelector(".step-foot");
+    if (/to look at/.test(await page.$eval("h1", (h) => h.textContent))) await click("Keep all").catch(() => click("Keep"));
+    await click("Continue to tree"); await title("Add a family tree"); await click("Build"); await title("Tree and sequences match"); await click("Continue to the test"); await title("What do you want to know"); await click("Run the test");
+    await page.waitForFunction(() => location.pathname === "/analyze/results" || document.querySelector(".notice.stop"), { timeout: 165_000 }); assert.equal(await page.evaluate(() => location.pathname), "/analyze/results", await text());
+    await page.waitForSelector(".plot"); await shot("7-results"); console.log("  " + await page.$eval("h1", (h) => h.textContent));
+    const cdp = await page.createCDPSession(); await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir }); await click("Download everything"); await new Promise((r) => setTimeout(r, 1500));
+    const zip = unzipSync(readFileSync(join(dir, readdirSync(dir).find((f) => f.endsWith("_codontrail.zip"))))); assert.match(strFromU8(zip["sources.csv"]), /"Homo_sapiens","Homo sapiens","NM_000239\.3","LYZ","bases 29 to 475","1490","yes"/); assert.match(strFromU8(zip["methods.txt"]), /NM_000239\.3, NM_001101733\.1/);
+  },
   /* Opening files made elsewhere, refusing the wrong ones, report and download. */
   async saved() {
     const json = join(process.cwd(), "public/example/meme.json"), fasta = join(process.cwd(), "public/example/lysozyme.fasta");
@@ -91,7 +115,7 @@ const journeys = {
   async holdup() {
     const all = Object.fromEntries(read("tests/fixtures/bglobin.fasta").split(">").slice(1).map((r) => r.trim().split("\n"))), pick = ["human", "cow", "sheep", "rat", "mouse", "chicken"];
     const fasta = pick.map((n) => { const d = all[n].slice(0, 90); return `>${n}\n${n === "cow" || n === "sheep" ? d.slice(0, 45) + d.slice(51) : d}\n`; }).join("");
-    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await shot("1-import"); await choose("Choose a file", file("six.fasta", fasta)); await title("Your sequences are in");
+    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await shot("1-import"); await choose("Choose files", file("six.fasta", fasta)); await title("Your sequences are in");
     await click("Check the sequences"); await click("Continue to alignment"); await click("Align 6 sequences"); await title("lined up"); await click("Review the alignment"); await title("1 region to look at");
     await click("Keep"); await title("All regions reviewed"); await click("Continue to tree"); await choose("Choose a tree file", file("odd.nwk", "((human,cow),(sheep,rat),(mouse,chicken));")); await title("Tree and sequences match");
     await click("Continue to the test"); await click("Run the test"); await page.waitForFunction(() => location.pathname === "/analyze/results", { timeout: 120_000 }); await shot("2-before");
@@ -108,7 +132,7 @@ const journeys = {
   },
   /* The recombination check on a joined sequence, a test of each section, a repeated branch test and saved figures. */
   async recombination() {
-    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await choose("Choose a file", join(process.cwd(), "tests/fixtures/recombinant.fasta")); await title("Your sequences are in");
+    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await choose("Choose files", join(process.cwd(), "tests/fixtures/recombinant.fasta")); await title("Your sequences are in");
     for (const t of ["Check the sequences", "Continue to alignment", "Align 4 sequences"]) await click(t); await title("lined up"); await click("Review the alignment"); await page.waitForSelector(".grid-box");
     if (/to look at/.test(await page.$eval("h1", (e) => e.textContent))) await click("Keep");
     await click("Continue to tree"); await choose("Choose a tree file", file("four.nwk", "((cow,sheep),(rat,mouse));")); await title("Tree and sequences match"); await click("Continue to the test"); await title("What do you want to know"); await shot("1-before");
@@ -155,7 +179,7 @@ const journeys = {
     const fasta = Array.from({ length: 300 }, (_, k) => { const s = [...(base[k % 17] + base[(k + 1) % 17] + base[(k + 2) % 17])]; for (let i = 0; i < 40; i++) { const at = rnd(432) * 3 + 2, c = "CT"[rnd(2)]; s[at] = c; } if (k % 9 === 0) s.splice(300, 30); return `>Species_${k}\n${s.join("")}`; }).join("\n");
     const time = async (label, work, limit) => { const t = Date.now(); await work(); const s = (Date.now() - t) / 1000; console.log(`  ${label}: ${s.toFixed(1)} s`); assert.ok(s < limit, `${label} took ${s} s`); };
     await page.goto(`${url}/analyze`); await title("Bring your sequences");
-    await time("import", async () => { await choose("Choose a file", file("large.fasta", fasta)); await title("Your sequences are in"); }, 5);
+    await time("import", async () => { await choose("Choose files", file("large.fasta", fasta)); await title("Your sequences are in"); }, 5);
     await time("check", async () => { await click("Check the sequences"); await page.waitForFunction(() => /look good|worth a look|to fix/.test(document.querySelector("h1").textContent)); }, 5); await shot("1-check");
     await time("open align", async () => { await click("Continue to alignment"); await title("Line up"); }, 5);
     await time("align", async () => { await click("Align 300 sequences"); await title("lined up", 90_000); }, 90); await click("Review the alignment"); await page.waitForSelector(".grid-box");

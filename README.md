@@ -16,7 +16,7 @@ npm run build    # type check, build and compress into dist/
 npm start        # serve dist/ (set PORT if port 80 is taken)
 ```
 
-After a build, `node tests/e2e/run.mjs <journey>` drives the app in Chrome. Journeys: `messy`, `example`, `saved`, `pages`, `large`, `holdup`, `branches`, `recombination`. They use separate ports, so they can run at the same time, but more than two at once can time out on a small computer.
+After a build, `node tests/e2e/run.mjs <journey>` drives the app in Chrome. Journeys: `messy`, `example`, `saved`, `pages`, `large`, `holdup`, `branches`, `recombination`, `genbank`. They use separate ports, so they can run at the same time, but more than two at once can time out on a small computer.
 
 ## Deploy to Vercel
 
@@ -33,6 +33,7 @@ Vercel limits unstreamed responses to 4.5 MB. `hyphy.data` is slightly larger, s
 | `src/pages/` | Home, guide, about, printable report |
 | `src/ui/` | Alignment view, site plot, tree view, notices |
 | `public/tools/` | HyPhy, Kalign and FastTree as WebAssembly, with their licenses |
+| `tests/fixtures/*.gb` | Real NCBI records with references and comments removed: seven lysozyme mRNAs and three mitochondrial genomes |
 | `public/example/` | Lysozyme and beta-globin examples with saved MEME results. `globin-species-tree.json` is a second run that uses the accepted species tree. `globin-absrel.json` is a saved test of every branch, `globin-absrel-species-tree.json` the same on the species tree, and `globin-gard.json` the recombination check |
 | `design-system/` | Approved design rules and tokens (`src/styles/tokens.css` holds the same values) |
 
@@ -47,6 +48,12 @@ Vercel limits unstreamed responses to 4.5 MB. `hyphy.data` is slightly larger, s
 These files must stay byte for byte the same. `hyphy.data` is read by position, and Git's line-ending conversion breaks it: the test then stops with "Expression appears to be incomplete". `.gitattributes` turns the conversion off, and every build compares the files with `scripts/tools.sha256.json`. After updating a program, update its hash there.
 
 FastTree is GPL. It runs as a separate program, and its license and source code are served beside it. Keep both there when updating it.
+
+## GenBank import
+
+`src/core/genbank.ts` cuts each CDS out at its annotated position: spliced genes, the opposite strand, `codon_start` and `transl_table` included. It removes loose bases only when the record marks an unfinished stop codon or a partial end, and refuses positions it can't cut exactly (`order()`, other records). Each result is compared with the protein in the record.
+
+On 13 NCBI records (mRNAs, the beta-globin region and three mitochondrial genomes), all 54 sequences agree with NCBI's own CDS download. In 13 of them, NCBI keeps the one or two bases of an unfinished stop codon that CodonTrail removes and logs.
 
 ## How results were checked
 

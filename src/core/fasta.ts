@@ -1,4 +1,6 @@
-export interface Seq { id: string; name: string; original: string; dna: string }
+/** Where a sequence was cut out of a GenBank record. */
+export interface Source { accession: string; organism: string; gene: string; where: string; of: number }
+export interface Seq { id: string; name: string; original: string; dna: string; source?: Source }
 export interface FastaRecord { header: string; seq: string }
 
 /** Throws an Error with a message written for the user. */
@@ -8,7 +10,10 @@ export function parseFasta(text: string): FastaRecord[] {
   if (/^#nexus/i.test(clean)) throw new Error("This is a NEXUS file. Export your sequences as FASTA and try again.");
   if (/^clustal/i.test(clean)) throw new Error("This is a Clustal alignment. Export your sequences as FASTA and try again.");
   if (/^PK\x03\x04/.test(clean)) throw new Error("This is a Word, Excel or ZIP file. Save the sequences as plain text in FASTA format.");
-  if (clean[0] !== ">") throw new Error("This doesn't look like FASTA. Each sequence needs a name line that starts with >, followed by its bases.");
+  if (/^\x1f/.test(clean)) throw new Error("This file is compressed. Unzip it first, then choose the file inside.");
+  if (/^[\s\0]*.?SnapGene/.test(clean)) throw new Error("This is a SnapGene file. In SnapGene, export it as GenBank and try again.");
+  if (/^ID\s{3}/.test(clean)) throw new Error("This is an EMBL file. Download the same record in GenBank or FASTA format and try again.");
+  if (clean[0] !== ">") throw new Error("This doesn't look like FASTA or GenBank. In FASTA, each sequence needs a name line that starts with >, followed by its bases.");
   return clean.split(/\r?\n|\r/).reduce<FastaRecord[]>((out, line) => {
     if (line[0] === ">") out.push({ header: line.slice(1).trim(), seq: "" });
     else if (line[0] !== ";") out[out.length - 1].seq += line.replace(/\s+/g, "");

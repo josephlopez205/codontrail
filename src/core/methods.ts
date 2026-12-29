@@ -1,4 +1,4 @@
-import { hasResult, type Doc } from "./analysis";
+import { activeRows, hasResult, type Doc } from "./analysis";
 import { breaks, sayBreaks, verdict } from "./recombination";
 import { branchFindings, branchHoldSummary, hitsOf, runNames, testedOf } from "./branches";
 import { findings } from "./exports";
@@ -19,7 +19,11 @@ export function methods(d: Doc): { text: string; refs: string[] } | null {
   if (!hasResult(d) || !d.seqs.length || !d.rows) return null;
   const r = d.result, runs = d.branchRuns, first = r?.settings ?? runs[0].settings, version = r?.parsed.hyphy ?? runs[0].parsed.hyphy, out: string[] = [];
   const checks = r?.checks ?? [], usesFastTree = d.treeSource === "fasttree" || checks.some((c) => c.label === "FastTree tree") || runs.some((x) => x.checks?.some((c) => c.label === "FastTree tree"));
-  out.push(`We analyzed ${some(first.sequences, "coding sequence")} of [gene] from [species and accession numbers].`);
+  const rows = new Set(activeRows(d).map((x) => x.id)), used = d.seqs.filter((s) => rows.has(s.id)), sources = used.flatMap((s) => s.source ?? []);
+  if (sources.length && sources.length === used.length) {
+    const genes = [...new Map(sources.map((s) => [s.gene.toLowerCase(), s.gene])).values()], species = new Set(sources.map((s) => s.organism)).size;
+    out.push(`We analyzed ${some(first.sequences, "coding sequence")} of ${genes.length === 1 ? genes[0] : `[gene; the records call it ${genes.slice(0, 6).join(", ")}]`} from ${sources.every((s) => s.organism) ? some(species, "species", "species") : "[species]"} (GenBank accession numbers ${sources.length > 30 ? "are listed in the supplement" : sources.map((s) => s.accession).join(", ")}), cut out of the records at their annotated positions.`);
+  } else out.push(`We analyzed ${some(first.sequences, "coding sequence")} of [gene] from [species and accession numbers].`);
   const out1 = [...d.excluded, ...d.dropped].length;
   if (out1) out.push(`${some(out1, "sequence")} ${out1 === 1 ? "was" : "were"} left out before testing [reasons are in the change log].`);
   out.push(`Sequences were translated with the ${d.codeId === 1 ? "standard genetic code" : `“${first.code}” genetic code`}, aligned as proteins with Kalign 4.0.0 and converted back to the original codons, giving an alignment of ${some(first.codons, "codon")}.`);
@@ -38,7 +42,7 @@ export function methods(d: Doc): { text: string; refs: string[] } | null {
   if (!g) out.push("Recombination was not checked.");
   else if (verdict(g) === "none") out.push(`${g.method} (nucleotide data, faster mode) in HyPhy found no breakpoint that improved the fit, so there was no sign of recombination.`);
   else out.push(`${g.method} (nucleotide data, faster mode) in HyPhy placed ${some(breaks(g).length, "breakpoint")} (after ${sayBreaks(g)}). Giving each section its own tree ${verdict(g) === "trees" ? "fitted better" : "did not fit clearly better"} than the best model with a single tree (difference in corrected AIC: ${g.treeGain.toFixed(1)}), so there was ${verdict(g) === "trees" ? "a possible sign" : "no clear sign"} of recombination.`);
-  out.push("The analysis was run in the browser with CodonTrail 0.4.");
+  out.push("The analysis was run in the browser with CodonTrail 0.5.");
   return { text: out.join(" "), refs: [...(r ? [REFS.meme] : []), ...(runs.length ? [REFS.absrel] : []), ...(g ? [REFS.gard] : []), REFS.hyphy, REFS.kalign, ...(usesFastTree ? [REFS.fasttree] : [])] };
 }
 export const methodsFile = (d: Doc): string | null => {

@@ -1,0 +1,582 @@
+LOCUS       NM_000239               1490 bp    mRNA    linear   PRI 29-APR-2025
+DEFINITION  Homo sapiens lysozyme (LYZ), mRNA.
+ACCESSION   NM_000239
+VERSION     NM_000239.3
+SOURCE      Homo sapiens (human)
+  ORGANISM  Homo sapiens
+            Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi;
+            Mammalia; Eutheria; Euarchontoglires; Primates; Haplorrhini;
+            Catarrhini; Hominidae; Homo.
+FEATURES             Location/Qualifiers
+     source          1..1490
+                     /organism="Homo sapiens"
+                     /mol_type="mRNA"
+                     /db_xref="taxon:9606"
+                     /chromosome="12"
+                     /map="12q15"
+     gene            1..1490
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /note="lysozyme"
+                     /db_xref="GeneID:4069"
+                     /db_xref="HGNC:HGNC:6740"
+                     /db_xref="MIM:153450"
+     exon            1..164
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /inference="alignment:Splign:2.1.0"
+     misc_feature    5..7
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /note="upstream in-frame stop codon"
+     CDS             29..475
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /EC_number="3.2.1.17"
+                     /note="1,4-beta-N-acetylmuramidase C; lysozyme C; c-type
+                     lysozyme; lysozyme F1"
+                     /codon_start=1
+                     /product="lysozyme C precursor"
+                     /protein_id="NP_000230.1"
+                     /db_xref="CCDS:CCDS8989.1"
+                     /db_xref="GeneID:4069"
+                     /db_xref="HGNC:HGNC:6740"
+                     /db_xref="MIM:153450"
+                     /translation="MKALIVLGLVLLSVTVQGKVFERCELARTLKRLGMDGYRGISLA
+                     NWMCLAKWESGYNTRATNYNAGDRSTDYGIFQINSRYWCNDGKTPGAVNACHLSCSAL
+                     LQDNIADAVACAKRVVRDPQGIRAWVAWRNRCQNRDVRQYVQGCGV"
+     sig_peptide     29..82
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /inference="COORDINATES: ab initio prediction:SignalP:6.0"
+     mat_peptide     83..472
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /product="lysozyme C"
+                     /experiment="DESCRIPTION:antibacterial peptide[PMID:
+                     16416029]"
+     exon            165..329
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /inference="alignment:Splign:2.1.0"
+     exon            330..408
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /inference="alignment:Splign:2.1.0"
+     exon            409..1490
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /inference="alignment:Splign:2.1.0"
+     regulatory      1471..1476
+                     /regulatory_class="polyA_signal_sequence"
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /note="hexamer: ATTAAA"
+     polyA_site      1490
+                     /gene="LYZ"
+                     /gene_synonym="AMYLD5; LYZF1; LZM"
+                     /note="major polyA site"
+ORIGIN      
+        1 agcctagcac tctgacctag cagtcaacat gaaggctctc attgttctgg ggcttgtcct
+       61 cctttctgtt acggtccagg gcaaggtctt tgaaaggtgt gagttggcca gaactctgaa
+      121 aagattggga atggatggct acaggggaat cagcctagca aactggatgt gtttggccaa
+      181 atgggagagt ggttacaaca cacgagctac aaactacaat gctggagaca gaagcactga
+      241 ttatgggata tttcagatca atagccgcta ctggtgtaat gatggcaaaa ccccaggagc
+      301 agttaatgcc tgtcatttat cctgcagtgc tttgctgcaa gataacatcg ctgatgctgt
+      361 agcttgtgca aagagggttg tccgtgatcc acaaggcatt agagcatggg tggcatggag
+      421 aaatcgttgt caaaacagag atgtccgtca gtatgttcaa ggttgtggag tgtaactcca
+      481 gaattttcct tcttcagctc attttgtctc tctcacatta agggagtagg aattaagtga
+      541 aaggtcacac taccattatt tccccttcaa acaaataata tttttacaga agcaggagca
+      601 aaatatggcc tttcttctaa gagatataat gttcactaat gtggttattt tacattaagc
+      661 ctacaacatt tttcagtttg caaatagaac taatactggt gaaaatttac ctaaaacctt
+      721 ggttatcaaa tacatctcca gtacattccg ttcttttttt ttttgagaca gtctcgctct
+      781 gtcgcccagg ctggagtgca gtggcgcaat ctcggctcac tgcaacctcc acctcccggg
+      841 ttcacgccat tctcctgcct cagcctcccg agtagctggg attacgggcg cccgccacca
+      901 cgcccggcta attttttgta tttttagtag agacagggtt tcaccgtgtt agccaggatg
+      961 gtctcgatct cctgaccttg tgatccaccc acctcggcct cccaaagtgc tgggattaca
+     1021 ggcgtgagcc actgcgcccg gccacattca gttcttatca aagaaataac ccagacttaa
+     1081 tcttgaatga tacgattatg cccaatatta agtaaaaaat ataagaaaag gttatcttaa
+     1141 atagatctta ggcaaaatac cagctgatga aggcatctga tgccttcatc tgttcagtca
+     1201 tctccaaaaa cagtaaaaat aaccactttt tgttgggcaa tatgaaattt ttaaaggagt
+     1261 agaataccaa atgatagaaa cagactgcct gaattgagaa ttttgatttc ttaaagtgtg
+     1321 tttctttcta aattgctgtt ccttaatttg attaatttaa ttcatgtatt atgattaaat
+     1381 ctgaggcaga tgagcttaca agtattgaaa taattactaa ttaatcacaa atgtgaagtt
+     1441 atgcatgatg taaaaaatac aaacattcta attaaaggct ttgcaacaca
+//
+
+LOCUS       NM_001009073             447 bp    mRNA    linear   PRI 02-APR-2025
+DEFINITION  Pan troglodytes lysozyme (LYZ), mRNA.
+ACCESSION   NM_001009073
+VERSION     NM_001009073.1
+SOURCE      Pan troglodytes (chimpanzee)
+  ORGANISM  Pan troglodytes
+            Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi;
+            Mammalia; Eutheria; Euarchontoglires; Primates; Haplorrhini;
+            Catarrhini; Hominidae; Pan.
+FEATURES             Location/Qualifiers
+     source          1..447
+                     /organism="Pan troglodytes"
+                     /mol_type="mRNA"
+                     /db_xref="taxon:9598"
+                     /chromosome="10"
+                     /map="10"
+     gene            1..447
+                     /gene="LYZ"
+                     /gene_synonym="LZM"
+                     /note="lysozyme"
+                     /db_xref="GeneID:450190"
+                     /db_xref="VGNC:VGNC:5465"
+     CDS             1..447
+                     /gene="LYZ"
+                     /gene_synonym="LZM"
+                     /EC_number="3.2.1.17"
+                     /note="lysozyme c; 1,4-beta-N-acetylmuramidase C; lysozyme
+                     (renal amyloidosis)"
+                     /codon_start=1
+                     /product="lysozyme C precursor"
+                     /protein_id="NP_001009073.1"
+                     /db_xref="GeneID:450190"
+                     /db_xref="VGNC:VGNC:5465"
+                     /translation="MKALIVLGLVLLSVTVQGKVFERCELARTLKRLGMDGYRGISLA
+                     NWMCLAKWESGYNTRATNYNAGDRSTDYGIFQINSRYWCNDGKTPGAVNACHLSCSAL
+                     LQDNIADAVACAKRVVRDPQGIRAWVAWRNRCQNRDVRQYVQGCGV"
+     sig_peptide     1..54
+                     /gene="LYZ"
+                     /gene_synonym="LZM"
+                     /inference="COORDINATES: ab initio prediction:SignalP:6.0"
+     mat_peptide     55..444
+                     /gene="LYZ"
+                     /gene_synonym="LZM"
+                     /product="lysozyme C"
+     exon            1..136
+                     /gene="LYZ"
+                     /gene_synonym="LZM"
+                     /inference="alignment:Splign:2.1.0"
+     exon            137..301
+                     /gene="LYZ"
+                     /gene_synonym="LZM"
+                     /inference="alignment:Splign:2.1.0"
+     exon            302..380
+                     /gene="LYZ"
+                     /gene_synonym="LZM"
+                     /inference="alignment:Splign:2.1.0"
+     exon            381..447
+                     /gene="LYZ"
+                     /gene_synonym="LZM"
+                     /inference="alignment:Splign:2.1.0"
+ORIGIN      
+        1 atgaaggctc tcattgttct ggggcttgtc ctcctttctg ttaccgtcca gggcaaggtc
+       61 tttgaaaggt gtgagttggc cagaactctg aaaagattgg gaatggatgg ctacagggga
+      121 atcagcctag caaactggat gtgtttggcc aaatgggaga gtggttataa cacacgagct
+      181 acaaactaca atgctggaga cagaagcact gattatggga tatttcagat caatagccgc
+      241 tactggtgta atgatggcaa aaccccagga gcagttaatg cctgtcattt atcctgcagt
+      301 gctttgctgc aagataacat cgctgatgct gtagcttgtg caaagagggt tgtccgtgat
+      361 ccacaaggca ttagagcatg ggtggcatgg agaaatcgtt gtcaaaacag agatgtccgt
+      421 cagtatgttc aaggttgtgg agtataa
+//
+
+LOCUS       NM_001101733             597 bp    mRNA    linear   PRI 11-MAY-2026
+DEFINITION  Macaca mulatta lysozyme (LYZ), mRNA.
+ACCESSION   NM_001101733 XM_001117369
+VERSION     NM_001101733.1
+SOURCE      Macaca mulatta (Rhesus monkey)
+  ORGANISM  Macaca mulatta
+            Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi;
+            Mammalia; Eutheria; Euarchontoglires; Primates; Haplorrhini;
+            Catarrhini; Cercopithecidae; Cercopithecinae; Macaca.
+FEATURES             Location/Qualifiers
+     source          1..597
+                     /organism="Macaca mulatta"
+                     /mol_type="mRNA"
+                     /db_xref="taxon:9544"
+                     /chromosome="11"
+                     /map="11"
+     gene            1..597
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /note="lysozyme"
+                     /db_xref="GeneID:718361"
+                     /db_xref="VGNC:VGNC:74466"
+     CDS             1..447
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /EC_number="3.2.1.17"
+                     /note="lysozyme C; 1,4-beta-N-acetylmuramidase C; lysozyme
+                     F1"
+                     /codon_start=1
+                     /product="lysozyme C precursor"
+                     /protein_id="NP_001095203.1"
+                     /db_xref="GeneID:718361"
+                     /db_xref="VGNC:VGNC:74466"
+                     /translation="MKAVIILGLVLLSVTVQGKIFERCELARTLKRLGLDGYRGISLA
+                     NWVCLAKWESNYNTQATNYNPGDQSTDYGIFQINSHYWCNNGKTPGAVNACHISCNAL
+                     LQDNIADAVTCAKRVVSDPQGIRAWVAWRNHCQNRDVSQYVQGCGV"
+     sig_peptide     1..54
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="COORDINATES: ab initio prediction:SignalP:6.0"
+     mat_peptide     55..444
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /product="Lysozyme C. /id=PRO_0000018470"
+                     /note="propagated from UniProtKB/Swiss-Prot (P30201.1)"
+     exon            1..136
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="alignment:Splign:2.1.0"
+     exon            137..301
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="alignment:Splign:2.1.0"
+     exon            302..380
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="alignment:Splign:2.1.0"
+     exon            381..595
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="alignment:Splign:2.1.0"
+ORIGIN      
+        1 atgaaggctg tcattattct ggggcttgtc ctcctttctg tcacggtcca gggcaagatc
+       61 tttgaaaggt gtgagttggc cagaactctg aaaagattgg gactggatgg ctacagggga
+      121 atcagcctag caaactgggt gtgtttggcc aaatgggaga gtaattataa cacacaagct
+      181 acaaactaca atcctggaga ccaaagcact gattatggga tatttcagat caatagccac
+      241 tactggtgta ataatggcaa aaccccagga gcagttaatg cctgtcatat atcctgcaat
+      301 gctttgctgc aagataacat cgctgatgct gtaacttgtg caaagagggt tgtcagtgat
+      361 ccacaaggca ttagagcatg ggtggcatgg agaaatcact gtcaaaacag agatgtcagt
+      421 cagtatgttc aaggttgtgg agtgtaattg cagaattttc cttcttcagc tcattttcgt
+      481 ctctttctca cattaaggga gtagtaatta agtgaaagat cacactacca ttatttcccc
+      541 ttcaaagaat atatttacag agcaggagca aaatatggct tcttctagag acgtatg
+//
+
+LOCUS       NM_017372               1057 bp    mRNA    linear   ROD 22-DEC-2026
+DEFINITION  Mus musculus lysozyme 2 (Lyz2), mRNA.
+ACCESSION   NM_017372
+VERSION     NM_017372.3
+SOURCE      Mus musculus (house mouse)
+  ORGANISM  Mus musculus
+            Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi;
+            Mammalia; Eutheria; Euarchontoglires; Glires; Rodentia; Myomorpha;
+            Muroidea; Muridae; Murinae; Mus; Mus.
+FEATURES             Location/Qualifiers
+     source          1..1057
+                     /organism="Mus musculus"
+                     /mol_type="mRNA"
+                     /strain="C57BL/6"
+                     /db_xref="taxon:10090"
+                     /chromosome="10"
+                     /map="10 65.34 cM"
+     gene            1..1057
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /note="lysozyme 2"
+                     /db_xref="GeneID:17105"
+                     /db_xref="MGI:MGI:96897"
+     exon            1..166
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /inference="alignment:Splign:2.1.0"
+     CDS             31..477
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /EC_number="3.2.1.17"
+                     /note="lysozyme C-2; lysozyme C type M;
+                     1,4-beta-N-acetylmuramidase C; lysozyme f2"
+                     /codon_start=1
+                     /product="lysozyme C-2 precursor"
+                     /protein_id="NP_059068.1"
+                     /db_xref="CCDS:CCDS48694.1"
+                     /db_xref="GeneID:17105"
+                     /db_xref="MGI:MGI:96897"
+                     /translation="MKTLLTLGLLLLSVTAQAKVYERCEFARTLKRNGMAGYYGVSLA
+                     DWVCLAQHESNYNTRATNYNRGDQSTDYGIFQINSRYWCNDGKTPRAVNACGINCSAL
+                     LQDDITAAIQCAKRVVRDPQGIRAWVAWRAHCQNRDLSQYIRNCGV"
+     sig_peptide     31..84
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /inference="COORDINATES: ab initio prediction:SignalP:6.0"
+     mat_peptide     85..474
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /product="Lysozyme C-2. /id=PRO_0000018472"
+                     /note="propagated from UniProtKB/Swiss-Prot (P08905.2)"
+     exon            167..331
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /inference="alignment:Splign:2.1.0"
+     exon            332..410
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /inference="alignment:Splign:2.1.0"
+     exon            411..1057
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /inference="alignment:Splign:2.1.0"
+     regulatory      798..803
+                     /regulatory_class="polyA_signal_sequence"
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /note="hexamer: AATAAA"
+     polyA_site      820
+                     /gene="Lyz2"
+                     /gene_synonym="Lys; Lysm; Lyzf2; Lyzs; Lzm; Lzm-s1; Lzp"
+                     /note="major polyA site"
+ORIGIN      
+        1 agccagcagc tgacccagcc tccagtcacc atgaagactc tcctgactct gggactcctc
+       61 ctgctttctg tcactgctca ggccaaggtc tatgaacgtt gtgagtttgc cagaactctg
+      121 aaaaggaatg gaatggctgg ctactatgga gtcagcctgg ccgactgggt gtgtttagct
+      181 cagcacgaga gcaattataa cacacgagct acaaactaca accgtggaga ccaaagcact
+      241 gactatggga tatttcagat caatagccga tactggtgta atgatggcaa aaccccaaga
+      301 gctgtgaatg cctgtgggat caattgcagt gctctgctgc aggatgacat cactgcagcc
+      361 atacaatgtg caaagagggt ggtgagagat ccccaaggca ttcgagcatg ggtggcatgg
+      421 cgagcacact gtcaaaaccg agatctgtcc cagtatattc ggaactgcgg agtctgaccg
+      481 cggtgtgctt ctactgcagc tcattcggtc tctttctcac tgtaggagta gatatgagag
+      541 aggtcacatt ccctcgattt cccctctaag tcacaggact tcagcagaaa cagggcaaaa
+      601 cagagacttc ctcctcacaa gcttcagctg atgctgtgtt gtgcaaagtc tcccttgtca
+      661 gtcagcacag ccctggacgc tggtgacagt cagccaacac aatgatcacc acacagacac
+      721 ctctgtaggt cagttcttca gccaggaagt gattcacatt gagttccatt ggaattcatc
+      781 ttaatcagac ctgtgtgaat aaaaatacaa gaactgctta taggagacca gttgatcttg
+      841 ggaaacagca gtcgtgtgag ctgcagggct ttgtgcagtc ccagcaccca gttagaacag
+      901 cctctgtggt gggccgggaa ggtttctgag ggcacaggag tctcagtgga tgagaactga
+      961 gattgtctga actcagaaac ttatcaggga acccgtgacc tgtctttctt agagctgccc
+     1021 ctttcatctt gcttaaaaaa taaattctca gctcatg
+//
+
+LOCUS       NM_001394393            1193 bp    mRNA    linear   ROD 24-NOV-2026
+DEFINITION  Rattus norvegicus lysozyme C type 2 (Lyc2), transcript variant 1,
+            mRNA.
+ACCESSION   NM_001394393 XM_006241392
+VERSION     NM_001394393.1
+SOURCE      Rattus norvegicus (Norway rat)
+  ORGANISM  Rattus norvegicus
+            Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi;
+            Mammalia; Eutheria; Euarchontoglires; Glires; Rodentia; Myomorpha;
+            Muroidea; Muridae; Murinae; Rattus.
+FEATURES             Location/Qualifiers
+     source          1..1193
+                     /organism="Rattus norvegicus"
+                     /mol_type="mRNA"
+                     /strain="BN"
+                     /db_xref="taxon:10116"
+                     /chromosome="7"
+                     /map="7q22"
+     gene            1..1193
+                     /gene="Lyc2"
+                     /gene_synonym="Lyz2"
+                     /note="lysozyme C type 2"
+                     /db_xref="GeneID:688047"
+                     /db_xref="RGD:1593616"
+     exon            1..166
+                     /gene="Lyc2"
+                     /gene_synonym="Lyz2"
+                     /inference="alignment:Splign:2.1.0"
+     CDS             31..477
+                     /gene="Lyc2"
+                     /gene_synonym="Lyz2"
+                     /EC_number="3.2.1.17"
+                     /note="putative lysozyme C-2; 1,4-beta-N-acetylmuramidase
+                     C"
+                     /codon_start=1
+                     /product="putative lysozyme C-2 precursor"
+                     /protein_id="NP_001381322.1"
+                     /db_xref="GeneID:688047"
+                     /db_xref="RGD:1593616"
+                     /translation="MKALLVLGFLLLSASVQAKVFKHCELARILRSSALAGYRGVSLE
+                     NWMCMAQHESNFDTEAINYNSTDQSTDYGIFQINSRYWCNDGKTPRAVNACGIPCSAL
+                     LQDDITQAIQCAKRVVRDPQGIRAWVAWQRHCQNRDLSGYIRNCGV"
+     sig_peptide     31..84
+                     /gene="Lyc2"
+                     /gene_synonym="Lyz2"
+                     /inference="COORDINATES: ab initio prediction:SignalP:6.0"
+     mat_peptide     85..474
+                     /gene="Lyc2"
+                     /gene_synonym="Lyz2"
+                     /product="Putative lysozyme C-2. /id=PRO_0000018485"
+                     /note="propagated from UniProtKB/Swiss-Prot (Q05820.1)"
+     exon            167..331
+                     /gene="Lyc2"
+                     /gene_synonym="Lyz2"
+                     /inference="alignment:Splign:2.1.0"
+     exon            332..410
+                     /gene="Lyc2"
+                     /gene_synonym="Lyz2"
+                     /inference="alignment:Splign:2.1.0"
+     exon            411..1193
+                     /gene="Lyc2"
+                     /gene_synonym="Lyz2"
+                     /inference="alignment:Splign:2.1.0"
+ORIGIN      
+        1 agccggcagc tggtccagct tccagtcacc atgaaggctc tcctagttct ggggttcctc
+       61 ctgctctctg cctctgtcca ggccaaggtc tttaaacact gtgagttggc cagaattctg
+      121 agaagttctg cactagcagg ctatcgtgga gtcagcctgg aaaactggat gtgtatggct
+      181 cagcatgaga gtaattttga tacagaagct ataaactaca actctactga ccaaagcacc
+      241 gactatggga tatttcagat caatagccga tactggtgta atgatggcaa aaccccaaga
+      301 gcagtgaacg cctgtgggat accctgcagc gctctgctgc aggatgacat cactcaagcc
+      361 atacaatgtg cgaagagagt tgtgagggat ccccaaggca ttcgagcatg ggtggcatgg
+      421 caaagacact gtcaaaaccg agatctatcc gggtatattc ggaactgcgg agtctgaccg
+      481 cagtgcactt ctactcagct cactctgtct ctttctcact gtgggagtag ctatgggaaa
+      541 ggtcacactt ccttgctttc ccctcaaacc aacagggctt tcacttctca gtctcccaac
+      601 acactgcaca ctgctcccag catcccgcac agtctcacca cacacatctc tgcacatcag
+      661 gaagtaatgc acagtaggct ccatcgggat ccatcttcat cagccctgtg ccggatacaa
+      721 acagcacata tttacaggag acgagttgat cttggggaat ggcagttgtg tgagtgccag
+      781 ggctttgtat aggctcagca cccagttaga acagcctctg tggtggacct ggagggcttt
+      841 tgagggccca ggactctcag tggatgagaa ctgagactgc ctgaactcag aaacttatga
+      901 aacgtgtgag ctttcaaaac aatatcttct tagagctggc ctgtttatcc tgccttcaaa
+      961 ataaattctc agcccgtatg cccgtctgtt ttaacccttg agaggatgtt cccagtcttg
+     1021 tgaggtgctc agggggacca gtgagctgtg cttgtccatg tctttcttaa gtagcttcat
+     1081 gcacactaac caactctgag acagatgagc ttgtaccacc agacaataat cactagaaca
+     1141 gatctaatct catagagaaa aagtataatt ctcattaaat gattttcaat gca
+//
+
+LOCUS       NM_001078159            1707 bp    mRNA    linear   MAM 20-JUN-2025
+DEFINITION  Bos taurus lysozyme (LYZ), mRNA.
+ACCESSION   NM_001078159 XM_870060
+VERSION     NM_001078159.1
+SOURCE      Bos taurus (domestic cattle)
+  ORGANISM  Bos taurus
+            Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi;
+            Mammalia; Eutheria; Laurasiatheria; Artiodactyla; Ruminantia;
+            Pecora; Bovidae; Bovinae; Bos.
+FEATURES             Location/Qualifiers
+     source          1..1707
+                     /organism="Bos taurus"
+                     /mol_type="mRNA"
+                     /db_xref="taxon:9913"
+                     /chromosome="5"
+                     /map="5"
+                     /breed="Hereford"
+     gene            1..1707
+                     /gene="LYZ"
+                     /gene_synonym="LYS; LZ"
+                     /note="lysozyme"
+                     /db_xref="BGD:BT11677"
+                     /db_xref="GeneID:777776"
+     misc_feature    1..3
+                     /gene="LYZ"
+                     /gene_synonym="LYS; LZ"
+                     /note="upstream in-frame stop codon"
+     CDS             31..477
+                     /gene="LYZ"
+                     /gene_synonym="LYS; LZ"
+                     /EC_number="3.2.1.17"
+                     /note="lysozyme C, non-stomach isozyme;
+                     1,4-beta-N-acetylmuramidase C"
+                     /codon_start=1
+                     /product="lysozyme C, non-stomach isozyme precursor"
+                     /protein_id="NP_001071627.1"
+                     /db_xref="BGD:BT11677"
+                     /db_xref="GeneID:777776"
+                     /translation="MKALLILGLLLFSVAVQGKVFERCELARSLKRFGMDNFRGISLA
+                     NWMCLARWESNYNTQATNYNAGDQSTDYGIFQINSHWWCNDGKTPGAVNACHLPCGAL
+                     LQDDITQAVACAKRVVSDPQGIRAWVAWRSHCQNQDLTSYIQGCGV"
+     sig_peptide     31..84
+                     /gene="LYZ"
+                     /gene_synonym="LYS; LZ"
+                     /inference="COORDINATES: ab initio prediction:SignalP:6.0"
+     mat_peptide     85..474
+                     /gene="LYZ"
+                     /gene_synonym="LYS; LZ"
+                     /product="Lysozyme C, non-stomach isozyme.
+                     /id=PRO_0000018458"
+                     /note="propagated from UniProtKB/Swiss-Prot (P80189.4)"
+ORIGIN      
+        1 tgagcctgga ggtctggctt ctcagtcaac atgaaggctc tcctcattct ggggcttctc
+       61 ctcttttcgg tcgctgtcca aggcaaggtc tttgagagat gtgagcttgc cagaagtctg
+      121 aaaagatttg gaatggataa ctttagggga atcagcctgg caaactggat gtgtttggcc
+      181 agatgggaaa gcaattacaa cacacaagct acaaactaca atgctggaga ccaaagcact
+      241 gattatggga tatttcaaat caatagccac tggtggtgca atgatggcaa aaccccagga
+      301 gcagttaacg cctgtcattt accctgcggt gctttgctgc aagatgacat cactcaagct
+      361 gtagcatgtg caaagagggt tgtcagtgat ccacaaggca ttagagcatg ggtggcatgg
+      421 agaagtcatt gtcaaaacca agatctcacg agttacattc agggttgtgg agtgtaatgt
+      481 tggagttttt acttcaaccc attttgtctc tttttcatat taaggaagta atagttgagg
+      541 gaaaggtcat actttcaaac aaataatgtt tttttttttt tacagaagca ggagcatgtg
+      601 gtctttaaga tacttaatgt ttacttcatg tatttattat ttgatattag gcccacagtg
+      661 tatttcagtt taacagacct aatgctggtg aatatttgtc taaaatctta attatcaaat
+      721 atatatccag aacattcagt tcttaaagaa atagcacaca cttaatcttg aatcaccccc
+      781 actccagtac tcttgcctgg aaaatcccat ggatggagga gcctggtggg ctgcaatcca
+      841 tggggtcctg aagagtcgga cacgactgag cgacttcact ttcacttttc actttcctgc
+      901 attggagaag gaaatggcaa cccactccag tgttcttgcc tggagaaccc cagggatggg
+      961 ggagcctggt gggctgccgt ctatggggtc gcacagagtc ggacacgact gaagtgactt
+     1021 agcagcagta gcagcgatct tgaatcatac aagtactccc taatattcaa caaaaatata
+     1081 gcaaaataat atctttaaac aaattgatct taggcaaaat cccacctgtg tagtaggcat
+     1141 gtaacatcat catctgttca gtcatctcca aaaacagtaa aatataacta ctctttgttg
+     1201 ggcaatataa aatgttaaat ggagcataat accaaaagac taaaaatgaa gaaagcctga
+     1261 tttaagaatt ttgttttcat aaagtgtgac ctttgtttta aatgttgtct taaaaatgtt
+     1321 ggatttatgc agctttaaaa ataagctcag aatttacatg tcaatcactt ttagcccttt
+     1381 taaagaactc aattgtgcat cttgctgtca tgaaggatat aaagatggat tagatgagct
+     1441 gttgtttttt cttactgtta taagcttagt ttcatgcatt atgacaaatt cagaggcaga
+     1501 agagtttgta ggtattgaaa tcattgctag ttaatcacag gtgtgaaatc atgaatgcta
+     1561 taaaaagtac attttcagta aaagctttgc aatttaaaaa aaaaaaaaaa aaaaaaaaaa
+     1621 aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa
+     1681 aaaaaaaaaa gaaaaaaaaa aaaaaaa
+//
+
+LOCUS       NM_001300876             447 bp    mRNA    linear   MAM 02-APR-2025
+DEFINITION  Canis lupus familiaris lysozyme (LYZ), mRNA.
+ACCESSION   NM_001300876 XM_531672
+VERSION     NM_001300876.1
+SOURCE      Canis lupus familiaris (dog)
+  ORGANISM  Canis lupus familiaris
+            Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi;
+            Mammalia; Eutheria; Laurasiatheria; Carnivora; Caniformia; Canidae;
+            Canis.
+FEATURES             Location/Qualifiers
+     source          1..447
+                     /organism="Canis lupus familiaris"
+                     /mol_type="mRNA"
+                     /db_xref="taxon:9615"
+                     /chromosome="10"
+                     /map="10"
+     gene            1..447
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /note="lysozyme"
+                     /db_xref="GeneID:474442"
+                     /db_xref="RGD:12263963"
+                     /db_xref="VGNC:VGNC:42901"
+     CDS             1..447
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /EC_number="3.2.1.17"
+                     /note="lysozyme (renal amyloidosis); lysozyme F1; Lysozyme
+                     C, spleen isozyme; 1,4-beta-N-acetylmuramidase C"
+                     /codon_start=1
+                     /product="lysozyme C, spleen isozyme precursor"
+                     /protein_id="NP_001287805.1"
+                     /db_xref="GeneID:474442"
+                     /db_xref="RGD:12263963"
+                     /db_xref="VGNC:VGNC:42901"
+                     /translation="MKTLLFLGLLLLSITVQGKIFERCELARTLKNLGLAGYKGVSLA
+                     NWVCLAKWESNYNTRATNYNPGSKSTDYGIFQINSRYWCNDGKTPRAVNACHISCSAL
+                     LQDDITQAVACAKRVVSDPNGIRAWVAWRAHCENRDVSQYVRNCGV"
+     sig_peptide     1..54
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="COORDINATES: ab initio prediction:SignalP:6.0"
+     exon            1..136
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="alignment:Splign:2.1.0"
+     exon            137..301
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="alignment:Splign:2.1.0"
+     exon            302..380
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="alignment:Splign:2.1.0"
+     exon            381..447
+                     /gene="LYZ"
+                     /gene_synonym="LYZF1"
+                     /inference="alignment:Splign:2.1.0"
+ORIGIN      
+        1 atgaagactc tccttttcct tgggctcctc ctcctttcca tcaccgtcca gggcaagatc
+       61 tttgaaaggt gtgagctggc cagaactctg aaaaaccttg ggctggctgg ctataagggc
+      121 gtcagcctgg caaactgggt gtgtttggcc aagtgggaaa gtaattataa tacaagggct
+      181 acgaactaca atcccggaag caaaagcact gattatggga tatttcaaat caatagccgc
+      241 tactggtgta atgatggcaa aacgcccaga gcagtgaacg cctgtcacat atcctgcagc
+      301 gctttgctgc aagatgacat cactcaagcc gtagcatgtg caaagagggt tgtcagtgat
+      361 ccaaatggca ttcgagcatg ggtggcatgg agagcacact gtgaaaaccg agatgtctct
+      421 cagtatgttc ggaattgtgg agtgtaa
+//
+
