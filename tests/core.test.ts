@@ -4,6 +4,8 @@ import { applyMask, backTranslate, codonNumber, degap, doubtful, type Row } from
 import { check, trimFinalStops } from "../src/core/checks";
 import { CODES, getCode, translate, translateCodon } from "../src/core/codes";
 import { parseFasta, prepare, safeName, type Seq } from "../src/core/fasta";
+import { formatP } from "../src/ui/SitePlot";
+import { compare, sameBranching } from "../src/core/holdup";
 import { parseMeme, readProgress } from "../src/core/meme";
 import { hasLengths, hasSupport, matchNames, parseNewick, prune, tips, toNewick } from "../src/core/tree";
 
@@ -132,6 +134,27 @@ describe("tree", () => {
     expect(matchNames(["Gallus"], rows, {}, { Gallus: { use: "t3" } })[0].state).toBe("approved");
     expect(matchNames(["Rattus", "Rattus"], rows, {}, {})[1].state).toBe("repeated");
   });
+});
+
+describe("does the result hold up", () => {
+  it("compares branching order whatever the root, order, lengths or support", () => {
+    const base = "((a,b),((c,d),e),(f,g));";
+    for (const same of ["((a,b),(((c,d),e),(f,g)));", "((g,f),(b,a),(e,(d,c)));", "(a,b,(((c:1,d:2)0.9:1,e:0):3,(f:1,g:1):2):1);"]) expect(sameBranching(base, same)).toBe(true);
+    for (const other of ["((a,c),((b,d),e),(f,g));", "((a,b),((c,e),d),(f,g));", "(a,b,c,d,e,f,g);"]) expect(sameBranching(base, other)).toBe(false);
+    expect(sameBranching("(a,b,c);", "((c,a),b);")).toBe(true);
+  });
+  it("lists sites from every run and never calls a masked site stable", () => {
+    const sites = (p: number[]) => p.map((v, i) => ({ site: i + 1, alpha: 0, betaPlus: 0, share: 0, lrt: 0, p: v }));
+    const check = (p: number[], masked: number[] = []) => ({ masked, parsed: { sites: sites(p) } as never });
+    const rows = compare(sites([0.01, 0.09, 0.5, 0.02, 1, 0.9]), [5], [check([0.02, 0.11, 0.04, 1, 0.03, 0.8], [4])], 0.1);
+    expect(rows.map((r) => [r.site, r.verdict])).toEqual([[1, "holds"], [2, "changes"], [3, "changes"], [4, "untested"], [5, "untested"]]);
+    expect(rows[3].p).toEqual([0.02, null]);
+    expect(rows[4].p).toEqual([null, 0.03]);
+  });
+});
+
+describe("p-values on screen", () => {
+  it("never shows a value over a threshold as equal to it", () => expect([0.1004, 0.10001, 0.1, 0.0996, 0.05002, 0.0231, 0.0045, 0.00001].map(formatP)).toEqual(["0.1004", "0.10001", "0.100", "0.100", "0.05002", "0.023", "0.0045", "<0.0001"]));
 });
 
 describe("MEME results", () => {

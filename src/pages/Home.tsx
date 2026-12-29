@@ -48,7 +48,7 @@ function Hero({ calm }: { calm: boolean }) {
   const example = async () => {
     if (has && !confirmReplace.current) { confirmReplace.current = true; setError(`This closes your current analysis (${doc.title}). Press the button again to continue.`); return; }
     setBusy(true); setError("");
-    try { const r = await exampleFinished(); start(r.doc, "import", r.log); go("/analyze/results"); } catch (e) { setError(e instanceof Error ? e.message : "The example could not be opened."); setBusy(false); }
+    try { const r = await exampleFinished("globin"); start(r.doc, "import", r.log); go("/analyze/results"); } catch (e) { setError(e instanceof Error ? e.message : "The example could not be opened."); setBusy(false); }
   };
   const confirmReplace = useRef(false);
   return <section className="hero">

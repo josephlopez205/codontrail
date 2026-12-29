@@ -1,6 +1,7 @@
 import { doubtful, GAP, type Region, type Row } from "./align";
 import { check, trimFinalStops, type Issue } from "./checks";
 import type { Seq } from "./fasta";
+import type { Check } from "./holdup";
 import type { MemeResult } from "./meme";
 import { matchNames, prune, tips, toNewick, type Decision, type Match, type Node } from "./tree";
 
@@ -11,11 +12,11 @@ export const STEP_NAMES: Record<Step, string> = { import: "Import", check: "Chec
 export interface Settings { sequences: number; codons: number; masked: number; tree: string; code: string; seconds: number | null; date: string; origin: "run" | "example" | "file" }
 /** Everything about one analysis. Replaced as a whole on each edit, which is what makes undo simple. */
 export interface Doc {
-  title: string; example: boolean; codeId: number;
+  title: string; example: false | "lysozyme" | "globin"; codeId: number;
   seqs: Seq[]; excluded: string[]; accepted: string[];
   rows: Row[] | null; dropped: string[]; regions: Region[]; decided: string[]; masked: number[];
   tree: Node | null; treeSource: "yours" | "fasttree" | null; decisions: Record<string, Decision>;
-  threshold: number; result: { json: string; parsed: MemeResult; settings: Settings } | null;
+  threshold: number; result: { json: string; parsed: MemeResult; settings: Settings; checks?: Check[] } | null;
 }
 export const EMPTY: Doc = {
   title: "", example: false, codeId: 1, seqs: [], excluded: [], accepted: [], rows: null, dropped: [], regions: [], decided: [], masked: [],

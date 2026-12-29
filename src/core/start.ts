@@ -19,22 +19,30 @@ async function text(path: string): Promise<string> {
   if (!r.ok) throw new Error("The example could not be loaded. Check your connection and try again.");
   return r.text();
 }
-export async function exampleInput(): Promise<{ doc: Doc; log: string[] }> {
-  const [fasta, tree] = await Promise.all([text("/example/lysozyme.fasta"), text("/example/lysozyme.nwk")]);
-  const { doc, log } = fromFasta(fasta, "Primate lysozyme example", 1);
-  return { doc: { ...doc, example: true, tree: parseNewick(tree), treeSource: "yours" }, log: [...log, "Added the example's tree."] };
+export const EXAMPLES = {
+  lysozyme: { title: "Primate lysozyme example", file: "lysozyme", result: "/example/meme.json", check: null, sequences: 7, codons: 130, date: "2026-12-29" },
+  globin: { title: "Vertebrate beta-globin example", file: "globin", result: "/example/globin-meme.json", check: "/example/globin-species-tree.json", sequences: 17, codons: 144, date: "2026-12-29" },
+} as const;
+export type Example = keyof typeof EXAMPLES;
+
+export async function exampleInput(which: Example): Promise<{ doc: Doc; log: string[] }> {
+  const e = EXAMPLES[which], [fasta, tree] = await Promise.all([text(`/example/${e.file}.fasta`), text(`/example/${e.file}.nwk`)]);
+  const { doc, log } = fromFasta(fasta, e.title, 1);
+  return { doc: { ...doc, example: which, tree: parseNewick(tree), treeSource: "yours" }, log: [...log, "Added the example's tree."] };
 }
-export const EXAMPLE_SETTINGS = { sequences: 7, codons: 130, masked: 0, tree: "from the example", code: "Standard (most nuclear genes)", date: "2026-12-29", origin: "example" as const };
-export async function savedExampleResult(): Promise<Doc["result"]> {
-  const json = await text("/example/meme.json");
-  return { json, parsed: parseMeme(json), settings: { ...EXAMPLE_SETTINGS, seconds: null } };
+export async function savedExampleResult(which: Example): Promise<NonNullable<Doc["result"]>> {
+  const e = EXAMPLES[which], [json, extra] = await Promise.all([text(e.result), e.check ? text(e.check) : null]);
+  const settings = { sequences: e.sequences, codons: e.codons, masked: 0, tree: "from the example", code: "Standard (most nuclear genes)", seconds: null, date: e.date, origin: "example" as const };
+  if (!extra) return { json, parsed: parseMeme(json), settings };
+  const c: { newick: string; meme: unknown } = JSON.parse(extra), again = JSON.stringify(c.meme);
+  return { json, parsed: parseMeme(json), settings, checks: [{ kind: "tree", label: "Species tree", masked: [], newick: c.newick, json: again, parsed: parseMeme(again), seconds: null }] };
 }
 /** The saved result is offered only while the example is exactly as it was when HyPhy ran. */
-export const isPristineExample = (d: Doc) => d.example && d.codeId === 1 && !d.excluded.length && !d.dropped.length && !d.masked.length && d.treeSource === "yours" && !Object.keys(d.decisions).length;
-export async function exampleFinished(): Promise<{ doc: Doc; log: string[] }> {
-  const { doc, log } = await exampleInput();
-  const [rows, result] = await Promise.all([alignCodons(doc.seqs, 1).result, savedExampleResult()]);
-  return { doc: { ...withAlignment(doc, rows), result }, log: [...log, "Aligned 7 sequences as codons.", "Opened the saved MEME result for this example."] };
+export const isPristineExample = (d: Doc) => d.example !== false && d.codeId === 1 && !d.excluded.length && !d.dropped.length && !d.masked.length && d.treeSource === "yours" && !Object.keys(d.decisions).length;
+export async function exampleFinished(which: Example): Promise<{ doc: Doc; log: string[] }> {
+  const { doc, log } = await exampleInput(which);
+  const [rows, result] = await Promise.all([alignCodons(doc.seqs, 1).result, savedExampleResult(which)]);
+  return { doc: { ...withAlignment(doc, rows), result }, log: [...log, `Aligned ${rows.length} sequences as codons.`, "Opened the saved MEME result for this example.", ...(result.checks ? ["Opened a second saved run that uses the accepted species tree."] : [])] };
 }
 
 /** Opens a MEME file made elsewhere, with its alignment when the user has it. */

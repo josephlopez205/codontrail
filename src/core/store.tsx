@@ -17,20 +17,21 @@ function reduce(s: State, a: Action): State {
   return { doc: { ...s.doc, ...a.patch(s.doc) }, past: [...s.past.slice(-49), s.doc], log: [...s.log, ...a.log] };
 }
 
-/* One saved analysis in this browser's own storage. */
-const open = () => new Promise<IDBDatabase>((ok, no) => {
-  const r = indexedDB.open("codontrail", 1);
+/* One saved analysis in this browser's own storage. The connection stays open, so a save starts at once. */
+let connection: Promise<IDBDatabase> | null = null;
+const open = () => connection ??= new Promise<IDBDatabase>((ok, no) => {
+  const r = indexedDB.open("codontrail", 1), drop = () => { connection = null; };
   r.onupgradeneeded = () => r.result.createObjectStore("saved");
-  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  r.onsuccess = () => { r.result.onclose = drop; r.result.onversionchange = () => { r.result.close(); drop(); }; ok(r.result); };
+  r.onerror = () => { drop(); no(r.error); };
 });
 async function saved<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await open();
-  try {
-    return await new Promise<T>((ok, no) => {
-      const t = db.transaction("saved", mode), r = act(t.objectStore("saved"));
-      t.oncomplete = () => ok(r.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error);
-    });
-  } finally { db.close(); }
+  return new Promise<T>((ok, no) => {
+    const t = db.transaction("saved", mode), r = act(t.objectStore("saved"));
+    t.oncomplete = () => ok(r.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error);
+    if (mode === "readwrite") t.commit?.(); // don't wait for the request's reply, in case the page is closing
+  });
 }
 
 export interface Store {
@@ -48,7 +49,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const live = useRef(false), savedResult = useRef<Doc["result"]>(null);
   useEffect(() => {
     let current = true;
-    saved("readonly", (o) => o.get("current")).then((v) => { if (current && v?.version === 1 && !live.current) send({ type: "load", state: { doc: { ...EMPTY, ...v.doc }, past: [], log: v.log } }); })
+    saved("readonly", (o) => o.get("current")).then((v) => { if (current && v?.version === 1 && !live.current) send({ type: "load", state: { doc: { ...EMPTY, ...v.doc, example: v.doc.example === true ? "lysozyme" : v.doc.example ?? false }, past: [], log: v.log } }); })
       .catch(() => {}).finally(() => { if (current) setReady(true); });
     return () => { current = false; };
   }, []);

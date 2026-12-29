@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { activeRows, size, treeState } from "../core/analysis";
 import { getCode } from "../core/codes";
-import { buildTree, Cancelled, runMeme } from "../core/engine";
+import { buildTree, Cancelled } from "../core/engine";
 import { caveats, exportZip, findings } from "../core/exports";
-import { parseMeme, type Site } from "../core/meme";
-import { isPristineExample, savedExampleResult } from "../core/start";
+import type { Site } from "../core/meme";
+import { isPristineExample, savedExampleResult, type Example } from "../core/start";
 import { useStore } from "../core/store";
 import { hasLengths, hasSupport, parseNewick, tips, type Match, type Node } from "../core/tree";
 import { StepFoot, useRun } from "../pages/Analyze";
 import { go } from "../router";
 import { AlignmentGrid } from "../ui/AlignmentGrid";
 import { FileButton, Notice, plural, StepHead, Why } from "../ui/bits";
-import { formatP, SitePlot } from "../ui/SitePlot";
+import { formatP, sayP, SitePlot } from "../ui/SitePlot";
 import { TreeView } from "../ui/TreeView";
+import { HoldUp } from "./HoldUp";
+import { duration, estimate, isLarge, message, roughTime, useMeme } from "./useMeme";
 
 const TREE = ".nwk,.newick,.tree,.tre,.treefile,.nex,.txt";
-const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
-export const duration = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
 export function TreeStep() {
   const { doc, edit } = useStore(), run = useRun(), state = useMemo(() => treeState(doc), [doc]), rows = activeRows(doc);
@@ -67,47 +67,28 @@ function TreeNotes({ root, built }: { root: Node; built: boolean }) {
   </div>;
 }
 
-/* Rough seconds per site pattern and branch, measured in Chrome on the two test datasets. */
-const PACE = 0.1;
 export function TestStep() {
-  const { doc, edit } = useStore(), run = useRun(), s = useMemo(() => size(doc), [doc]), state = useMemo(() => treeState(doc), [doc]);
-  const [progress, setProgress] = useState<{ done: number; total: number; at: number } | null>(null), [now, setNow] = useState(0), began = useRef(0), first = useRef(0);
-  const guess = s.patterns * (2 * s.sequences - 3) * PACE, large = s.sequences > 50 || guess > 1800;
-  useEffect(() => {
-    if (!run.busy) return;
-    const t = setInterval(() => setNow(Date.now()), 1000), warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener("beforeunload", warn);
-    let lock: { release: () => Promise<void> } | undefined, over = false;
-    navigator.wakeLock?.request("screen").then((l) => { if (over) l.release(); else lock = l; }, () => {});
-    return () => { clearInterval(t); removeEventListener("beforeunload", warn); over = true; lock?.release().catch(() => {}); document.title = "Test | CodonTrail"; };
-  }, [run.busy]);
+  const { doc, edit } = useStore(), { run, start: test, view } = useMeme(), s = useMemo(() => size(doc), [doc]), state = useMemo(() => treeState(doc), [doc]);
+  const guess = estimate(s), large = isLarge(s);
   const start = async () => {
-    began.current = Date.now(); first.current = 0; setNow(Date.now()); setProgress(null);
-    const r = runMeme(activeRows(doc), new Set(doc.masked), state.newick!, doc.codeId, doc.threshold, (done, total) => { if (!first.current) first.current = Date.now(); setProgress({ done, total, at: Date.now() }); document.title = `${Math.round((done / total) * 100)}% tested | CodonTrail`; });
-    run.begin(r.cancel);
-    try {
-      const json = await r.result, parsed = parseMeme(json), seconds = Math.round((Date.now() - began.current) / 1000);
-      const settings = { sequences: s.sequences, codons: s.codons, masked: doc.masked.length, tree: doc.treeSource === "fasttree" ? "built with FastTree 2.2.0" : "provided by the user", code: getCode(doc.codeId).name, seconds, date: new Date().toISOString().slice(0, 10), origin: "run" as const };
-      edit("test", `Ran MEME on all branches with HyPhy ${parsed.hyphy}, threshold p = ${doc.threshold}. It took ${duration(seconds)}.`, () => ({ result: { json, parsed, settings } }));
-      go("/analyze/results");
-    } catch (e) { if (!(e instanceof Cancelled)) run.setError(message(e)); } finally { run.end(); }
+    const r = await test(activeRows(doc), doc.masked, state.newick!);
+    if (!r) return;
+    const settings = { sequences: s.sequences, codons: s.codons, masked: doc.masked.length, tree: doc.treeSource === "fasttree" ? "built with FastTree 2.2.0" : "provided by the user", code: getCode(doc.codeId).name, seconds: r.seconds, date: new Date().toISOString().slice(0, 10), origin: "run" as const };
+    edit("test", `Ran MEME on all branches with HyPhy ${r.parsed.hyphy}, threshold p = ${doc.threshold}. It took ${duration(r.seconds)}.`, () => ({ result: { json: r.json, parsed: r.parsed, settings } }));
+    go("/analyze/results");
   };
-  const elapsed = (now - began.current) / 1000, done = progress ? progress.done - 1 : 0;
-  const remaining = progress && done > 4 ? (((progress.at - first.current) / 1000 / done) * (progress.total - done)) - (now - progress.at) / 1000 : null;
   return <>
     <StepHead title={run.busy ? "The test is running" : "Which sites show episodic selection?"}>{run.busy ? "Keep this tab open. You can work in other tabs meanwhile." : "MEME looks for sites where some species kept changing the protein faster than expected."}</StepHead>
     {run.error && <Notice level="stop" live title="The test didn't finish" actions={<button className="btn" onClick={() => exportZip(doc, [])}>Get files for command-line HyPhy</button>}><p>{run.error} Your alignment and tree are safe.</p></Notice>}
-    {run.busy ? <section className="panel"><h2 role="status">{progress ? `Testing site pattern ${progress.done} of ${progress.total}` : "Preparing the model"}</h2>
-      <progress aria-label="Test progress" value={progress ? done : undefined} max={progress?.total} />
-      <p className="muted">Running for {duration(elapsed)}.{remaining !== null && remaining > 5 ? ` About ${duration(remaining)} left.` : ""} Sites with identical codons are tested together.</p><div className="row"><button className="btn" onClick={run.stop}>Cancel the test</button></div></section>
+    {run.busy ? <section className="panel">{view}</section>
       : <>
-        <section className="panel"><dl className="facts"><div><dt>Sequences</dt><dd>{s.sequences}</dd></div><div><dt>Codon sites</dt><dd>{s.codons.toLocaleString("en")}</dd></div><div><dt>Masked</dt><dd>{doc.masked.length}</dd></div><div><dt>Rough time</dt><dd>{guess < 45 ? "Under 1 min" : `${duration(guess * 0.6)} to ${duration(guess * 2.5)}`}</dd></div></dl>
+        <section className="panel"><dl className="facts"><div><dt>Sequences</dt><dd>{s.sequences}</dd></div><div><dt>Codon sites</dt><dd>{s.codons.toLocaleString("en")}</dd></div><div><dt>Masked</dt><dd>{doc.masked.length}</dd></div><div><dt>Rough time</dt><dd>{roughTime(guess)}</dd></div></dl>
           <fieldset><legend>How strict should the test be?</legend>
             {[[0.1, "Standard (p ≤ 0.1)", "HyPhy's default for MEME."], [0.05, "Stricter (p ≤ 0.05)", "Fewer chance findings, but more real ones missed."]].map(([v, t, why]) => <label key={v} className="option"><input type="radio" name="p" checked={doc.threshold === v} onChange={() => edit("test", `Set the threshold to p = ${v}.`, () => ({ threshold: v as number }))} /><span><strong>{t}</strong><br /><span className="muted">{why}</span></span></label>)}</fieldset></section>
         {large && <Notice level="caution" title="This is a large analysis for a browser" actions={<button className="btn" onClick={() => exportZip(doc, [])}>Get files for command-line HyPhy</button>}><p>It could take hours or run out of memory. You can still try and cancel at any time. For a sure result, ask a colleague to run the exported files with HyPhy, then open the result here.</p></Notice>}
         <Notice level="caution" title="Recombination is not checked"><p>If parts of this gene have different histories, the test can report false signals. This matters most for viruses, bacteria and immune genes.</p></Notice>
         {doc.result && <Notice level="ok" title="This test has already been run" actions={<button className="btn" onClick={() => go("/analyze/results")}>See the results</button>} />}
-        {isPristineExample(doc) && !doc.result && <Notice level="ok" title="Short on time?" actions={<button className="btn" onClick={async () => { try { const result = await savedExampleResult(); edit("test", "Opened the saved MEME result for this example.", () => ({ result })); go("/analyze/results"); } catch (e) { run.setError(message(e)); } }}>Open the saved result</button>}><p>This example was run in advance with the same settings.</p></Notice>}
+        {isPristineExample(doc) && !doc.result && <Notice level="ok" title="Short on time?" actions={<button className="btn" onClick={async () => { try { const result = await savedExampleResult(doc.example as Example); edit("test", "Opened the saved MEME result for this example.", () => ({ result })); go("/analyze/results"); } catch (e) { run.setError(message(e)); } }}>Open the saved result</button>}><p>This example was run in advance with the same settings.</p></Notice>}
       </>}
     <Why title="What does the test actually do?"><p>Some DNA changes alter the protein and some don't. If changes that alter the protein build up faster than silent ones at a site, that is evidence that selection favored them. MEME allows this to happen in only some branches of the tree. That is the “episodic” part.</p></Why>
     {!run.busy && <StepFoot back="tree" next={{ label: doc.result ? "Run the test again" : "Run the test", onClick: start }} />}
@@ -131,17 +112,18 @@ export function ResultsStep() {
         <Notice level="caution" title="Recombination was not checked."><p>Recombination can produce false signals of selection.</p></Notice>
         <div className="panel"><h2>Before you report this</h2><ul className="notes">{caveats(doc).map((c) => <li key={c}>{c}</li>)}</ul></div>
         <div className="row"><button className="btn primary" onClick={() => exportZip(doc, log)}>Download everything</button><button className="btn" onClick={() => go("/analyze/report")}>Printable report</button></div>
-        <p className="small muted">The download holds the alignment, tree, HyPhy result, site table and change log.</p>
+        <p className="small muted">The download holds the alignment, tree, HyPhy results, site tables and change log.</p>
         <label className="field"><span>Threshold</span><select value={doc.threshold} onChange={(e) => edit("results", `Set the threshold to p = ${e.target.value}.`, () => ({ threshold: Number(e.target.value) }))}>{[0.1, 0.05, 0.01].map((t) => <option key={t} value={t}>p ≤ {t}</option>)}</select></label>
         <p className="small muted">Choose the threshold before looking at the results. Changing it afterwards to get the answer you hoped for makes the finding unreliable.</p>
       </section></div>
+    <HoldUp onSelect={setSelected} />
     <SiteTable sites={sites} masked={masked} threshold={doc.threshold} selected={selected} onSelect={setSelected} />
     <StepFoot back={doc.seqs.length ? "test" : undefined}>{!doc.seqs.length && <button className="btn quiet" onClick={() => go("/analyze/import")}>Start a new analysis</button>}</StepFoot>
   </>;
 }
 function SiteCard({ site: s, threshold, masked }: { site: Site; threshold: number; masked: boolean }) {
   const hit = s.p <= threshold, n = Math.round(s.share * 100);
-  return <p className="site-card" aria-live="polite"><strong>Site {s.site}, p = {formatP(s.p)}.</strong> {masked ? "This site was masked, so it wasn't tested." : hit ? `Evidence consistent with episodic selection, on an estimated ${n < 1 ? "less than 1" : n}% of the tree's branches.` : "No clear evidence of episodic selection at this site."}</p>;
+  return <p className="site-card" aria-live="polite"><strong>Site {s.site}, {sayP(s.p)}.</strong> {masked ? "This site was masked, so it wasn't tested." : hit ? `Evidence consistent with episodic selection, on an estimated ${n < 1 ? "less than 1" : n}% of the tree's branches.` : "No clear evidence of episodic selection at this site."}</p>;
 }
 function SiteTable({ sites, masked, threshold, selected, onSelect }: { sites: Site[]; masked: ReadonlySet<number>; threshold: number; selected: number | null; onSelect: (n: number) => void }) {
   const [key, setKey] = useState<SortKey>("p"), [up, setUp] = useState(true), [count, setCount] = useState(25);

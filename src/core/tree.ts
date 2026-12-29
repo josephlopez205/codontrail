@@ -97,6 +97,21 @@ export function prune(n: Node, keep: (label: string) => boolean): Node | null {
   return { ...n, children };
 }
 
+/** Each inner branch as the group of tips on one side, written the same way wherever the tree is rooted. */
+export function splits(root: Node): Set<string> {
+  const all = tips(root).map((t) => t.label).sort(), out = new Set<string>();
+  const walk = (n: Node): string[] => {
+    const mine = n.children.length ? n.children.flatMap(walk) : [n.label];
+    if (mine.length > 1 && mine.length < all.length - 1) {
+      const inside = new Set(mine), flip = inside.has(all[0]);
+      out.add(JSON.stringify(all.filter((l) => inside.has(l) !== flip)));
+    }
+    return mine;
+  };
+  walk(root);
+  return out;
+}
+
 export type Decision = { use: string } | { remove: true };
 export interface Match { tip: string; row: Row | null; state: "exact" | "suggested" | "approved" | "missing" | "removed" | "repeated"; why: string }
 

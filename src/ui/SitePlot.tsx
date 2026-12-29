@@ -2,7 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Site } from "../core/meme";
 
 interface Props { sites: Site[]; threshold: number; selected: number | null; onSelect?: (site: number) => void; width?: number }
-export const formatP = (p: number) => (p < 0.0001 ? "<0.0001" : p.toFixed(p < 0.01 ? 4 : 3));
+/** Adds decimals when rounding would make a value just over a threshold look equal to it. */
+export function formatP(p: number): string {
+  if (p < 0.0001) return "<0.0001";
+  let digits = p < 0.01 ? 4 : 3;
+  while (digits < 8 && [0.1, 0.05, 0.01].some((t) => p > t && Number(p.toFixed(digits)) === t)) digits++;
+  return p.toFixed(digits);
+}
+
+/** "p = 0.023" or "p < 0.0001". */
+export const sayP = (p: number) => (p < 0.0001 ? "p < 0.0001" : `p = ${formatP(p)}`);
 
 export function SitePlot({ sites, threshold, selected, onSelect, width }: Props) {
   const ref = useRef<HTMLDivElement>(null), [w, setW] = useState(width ?? 800), [hover, setHover] = useState<Site | null>(null);
@@ -50,7 +59,7 @@ export function SitePlot({ sites, threshold, selected, onSelect, width }: Props)
         {Array.from({ length: Math.floor(n / step) + 1 }, (_, i) => i * step || 1).filter((v, i, a) => a.indexOf(v) === i).map((s) => <text key={s} x={x(s)} y={H - B + 21} textAnchor="middle">{s}</text>)}
         <text x={L} y={H - 4}>Codon site in the alignment</text><text x="0" y="12">p-value (stronger evidence is higher)</text>
       </svg>
-      {hover && <div className="tip" style={{ left: Math.min(Math.max(x(hover.site), 80), w - 80), top: y(hover.p) }}><strong>Site {hover.site}</strong><br />p = {formatP(hover.p)}</div>}
+      {hover && <div className="tip" style={{ left: Math.min(Math.max(x(hover.site), 80), w - 80), top: y(hover.p) }}><strong>Site {hover.site}</strong><br />{sayP(hover.p)}</div>}
     </div>
   );
 }

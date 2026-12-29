@@ -4,7 +4,7 @@ import type { Fix, Issue } from "../core/checks";
 import { CODES, getCode } from "../core/codes";
 import { alignCodons, Cancelled } from "../core/engine";
 import { divergence, GAP, type Row } from "../core/align";
-import { exampleInput, fromFasta, fromResult, trimLog } from "../core/start";
+import { exampleInput, fromFasta, fromResult, trimLog, type Example } from "../core/start";
 import { useStore } from "../core/store";
 import { parseNewick, tips } from "../core/tree";
 import { StepFoot, useRun } from "../pages/Analyze";
@@ -18,6 +18,10 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "This file cou
 
 const gapless = (rows: Row[]) => rows.every((r) => !r.codons.includes(GAP));
 
+const EXAMPLE_CARDS: [Example, string, string][] = [
+  ["globin", "Beta-globin", "17 vertebrates. The test finds several sites. A run takes minutes, but a saved result is included."],
+  ["lysozyme", "Lysozyme", "7 primates. The test finds no sites, which is a common outcome. A run takes about a minute."],
+];
 export function ImportStep() {
   const { doc, start, edit, clear } = useStore();
   const [error, setError] = useState(""), [pasting, setPasting] = useState(false), [pasted, setPasted] = useState(""), [over, setOver] = useState(false);
@@ -36,8 +40,7 @@ export function ImportStep() {
     {doc.result && !has && <Notice level="caution" title={`You have a result open: ${doc.title}`} actions={<button className="btn" onClick={() => go("/analyze/results")}>Go to the result</button>}><p>Importing sequences starts a new analysis and closes it.</p></Notice>}
     {!has && <div className={`drop ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) file(f); }}>
       <h2>Drop a FASTA file here</h2><p className="muted">Nothing is uploaded. The file is read by this page, on your computer.</p>
-      <div className="row center"><FileButton className="btn primary" label="Choose a file" accept={FASTA} onFile={file} /><button className="btn" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>Paste sequences</button>
-        <button className="btn quiet" disabled={busy} onClick={() => attempt(async () => { const r = await exampleInput(); start(r.doc, "import", r.log); })}>Use the lysozyme example</button></div>
+      <div className="row center"><FileButton className="btn primary" label="Choose a file" accept={FASTA} onFile={file} /><button className="btn" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>Paste sequences</button></div>
       {pasting && <form className="paste" onSubmit={(e) => { e.preventDefault(); attempt(() => load(pasted, "pasted sequences")); }}><label htmlFor="paste">Sequences in FASTA format</label>
         <textarea id="paste" rows={8} spellCheck={false} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={">Homo_sapiens\nATGGCC...\n>Pan_troglodytes\nATGGCC..."} /><button className="btn primary" disabled={!pasted.trim()}>Import pasted sequences</button></form>}
     </div>}
@@ -54,6 +57,8 @@ export function ImportStep() {
         <p>{doc.tree && doc.treeSource === "yours" ? `Added, with ${plural(tips(doc.tree).length, "tip")}. You'll match its names to your sequences in step 5.` : "If you have a tree of these species, add it now or in step 5. CodonTrail can also build one for you."}</p>
         <div className="row"><FileButton label={doc.tree ? "Replace the tree" : "Add a tree file"} accept={TREE} onFile={addTree} /></div></section>
     </>}
+    {!has && <section className="panel"><h2>Or practice with an example</h2><div className="choices">
+      {EXAMPLE_CARDS.map(([which, name, why]) => <div key={which} className="stack"><p><strong>{name}.</strong> {why}</p><div className="row"><button className="btn" disabled={busy} onClick={() => attempt(async () => { const r = await exampleInput(which); start(r.doc, "import", r.log); })}>Use the {name.toLowerCase()} example</button></div></div>)}</div></section>}
     {!has && <><Why title="Where do I find coding sequences?"><p>On NCBI, open the gene, choose <strong>Orthologs</strong>, select your species and download the <strong>CDS</strong> as FASTA. On Ensembl, open the gene, choose <strong>Orthologues</strong> and download the CDS sequences. Pick one sequence per species.</p></Why>
       <OpenResult /></>}
     {has && <div className="row">{confirm ? <><span>Delete this analysis from this browser?</span><button className="btn" onClick={() => clear().then(() => go("/analyze/import"))}>Delete it</button><button className="btn quiet" onClick={() => setConfirm(false)}>Keep it</button></> : <button className="btn quiet" onClick={() => setConfirm(true)}>Start over with other sequences</button>}</div>}
@@ -107,7 +112,7 @@ export function AlignStep() {
       : <section className="panel hero-action"><ol className="recipe"><li><strong>Translate</strong>each sequence into protein</li><li><strong>Align</strong>the proteins with Kalign</li><li><strong>Put back</strong>your original codons</li></ol>
         {run.busy ? <><progress aria-label="Aligning" /><p role="status">Aligning {seqs.length} sequences…</p><button className="btn" onClick={run.stop}>Cancel</button></> : <button className="btn primary big" onClick={align}>Align {seqs.length} sequences</button>}</section>}
     {doc.rows && gapless(activeRows(doc)) && <Why title="Is it right to have no gaps?"><p>A gap marks a place where some species gained or lost codons. If none did, there is nothing to mark. Equal lengths alone don't prove the match, so the next step also flags stretches where few sequences agree.</p>
-      {doc.example && <p>These lysozymes cover only the finished protein, without the signal peptide or the stop codon, so all seven start and end at the same place. Any two share at least 82% of their amino acids. Slide one along by one to three codons and that drops to 10% or less.</p>}</Why>}
+      {doc.example === "lysozyme" && <p>These lysozymes cover only the finished protein, without the signal peptide or the stop codon, so all seven start and end at the same place. Any two share at least 82% of their amino acids. Slide one along by one to three codons and that drops to 10% or less.</p>}</Why>}
     <Why title="Why go through protein?"><p>Proteins change more slowly than DNA, so they line up more reliably. It also keeps codons whole: a gap is always three bases wide, which the selection test requires.</p></Why>
     <StepFoot back="check" next={doc.rows ? { label: "Review the alignment", to: "review" } : undefined} />
   </>;

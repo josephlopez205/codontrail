@@ -21,9 +21,15 @@ const PARTS: [string, string, React.ReactNode][] = [
   ["result", "Reading the result", <>
     <p>Each dot in the plot is one codon site. <strong>Higher means stronger evidence.</strong> Dots above the dashed line are at or below your threshold.</p>
     <dl className="terms"><div><dt>A site above the line</dt><dd>The evidence is consistent with episodic selection there: some branches changed the protein faster than expected. It is not proof. Select the site, look at its codons, and ask whether the alignment around it is sound.</dd></div>
-      <div><dt>No sites above the line</dt><dd>No clear evidence in this dataset. Selection may still have happened. The lysozyme example is like this: earlier studies found signals on particular branches, which is a different question from the one MEME asks about sites.</dd></div>
+      <div><dt>No sites above the line</dt><dd>No clear evidence in this dataset. Selection may still have happened. The lysozyme example is like this: earlier studies found signals on particular branches, which is a different question from the one MEME asks about sites. The beta-globin example shows what a result with sites looks like.</dd></div>
       <div><dt>p-value</dt><dd>How surprising the data would be without episodic selection at that site. Many sites are tested, so a few low values are expected by chance.</dd></div>
       <div><dt>α and β+</dt><dd>The rate of silent changes, and the highest rate of protein-altering changes. Single-site values are rough, and very large ones only mean “much higher”.</dd></div></dl></>],
+  ["hold", "Does the result hold up?", <>
+    <p>A site can reach the threshold because of selection, or because of a choice made on the way, such as the tree or a doubtful stretch of alignment. On the Results step you can run the same test again with one of those changed.</p>
+    <dl className="terms"><div><dt>Holds in every run</dt><dd>The site doesn't depend on the choices you tried. That makes it a better candidate, but it is still not proof.</dd></div>
+      <div><dt>Changes</dt><dd>The site reaches the threshold in some runs only. Compare the p-values. A move from 0.09 to 0.11 means little. A move from 0.01 to 0.6 means the site depends on that choice.</dd></div>
+      <div><dt>Masked in a run</dt><dd>The site was left out of one run, so there is nothing to compare there.</dd></div></dl>
+    <p>Report every run you made. Picking the one you like best makes the finding unreliable.</p></>],
   ["large", "Large datasets", <>
     <p>The alignment view handles hundreds of sequences. The test is the slow part: its time grows with the number of sequences and of different sites. It can run for hours in a browser.</p>
     <p>The Test step offers a download with everything HyPhy needs and the exact command. When that run finishes, open the <code>.json</code> file from the Import step to explore it here.</p></>],

@@ -6,7 +6,8 @@ const PAPERS: [string, string][] = [
   ["HyPhy: Kosakovsky Pond et al. 2020. HyPhy 2.5. Molecular Biology and Evolution 37:295–299.", "https://doi.org/10.1093/molbev/msz197"],
   ["Kalign: Lassmann 2020. Kalign 3: multiple sequence alignment of large datasets. Bioinformatics 36:1928–1929.", "https://doi.org/10.1093/bioinformatics/btz795"],
   ["FastTree: Price, Dehal and Arkin 2010. FastTree 2. PLoS ONE 5:e9490.", "https://doi.org/10.1371/journal.pone.0009490"],
-  ["Example data: Messier and Stewart 1997. Episodic adaptive evolution of primate lysozymes. Nature 385:151–154.", "https://doi.org/10.1038/385151a0"],
+  ["Example data: Yang, Nielsen, Goldman and Pedersen 2000. Codon-substitution models for heterogeneous selection pressure at amino acid sites. Genetics 155:431–449. (Beta-globin)", "https://doi.org/10.1093/genetics/155.1.431"],
+  ["Example data: Messier and Stewart 1997. Episodic adaptive evolution of primate lysozymes. Nature 385:151–154. (Lysozyme)", "https://doi.org/10.1038/385151a0"],
 ];
 export function About() {
   useTitle("About | CodonTrail");

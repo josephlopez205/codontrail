@@ -1,5 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { activeRows, namedNewick, type Doc } from "./analysis";
+import { holdCsv, holdRows, holdSummary, VERDICT } from "./holdup";
+import { parseNewick, toNewick } from "./tree";
 import { applyMask } from "./align";
 import { getCode } from "./codes";
 import { toFasta } from "./fasta";
@@ -40,6 +42,8 @@ function summary(d: Doc, log: LogEntry[]): string {
     out.push(findings(d) + ".", `Sites at p <= ${d.threshold}: ${r.parsed.sites.filter((s) => s.p <= d.threshold).map((s) => s.site).join(", ") || "none"}`, "",
       `Test: ${r.parsed.method}, all branches. HyPhy ${r.parsed.hyphy}.`, `Sequences: ${r.parsed.sequences}. Codons: ${r.parsed.codons}. Masked codons: ${r.settings.masked}.`, `Genetic code: ${r.settings.code}. Tree: ${r.settings.tree}.`, "",
       "Recombination was not checked.", ...caveats(d));
+    if (r.checks?.length) out.push("", "Does the result hold up?", holdSummary(d), ...r.checks.map((c, i) => `Check ${i + 1}: ${c.label}.`), ...holdRows(d).map((h) => `Site ${h.site}: ${VERDICT[h.verdict]}`));
+    else out.push("", "The result was not checked against another tree or alignment.");
   } else out.push("The selection test has not been run yet.");
   if (log.length) out.push("", "Changes made:", ...log.map((l) => `- ${l.text}`));
   return out.join("\r\n") + "\r\n";
@@ -60,5 +64,14 @@ export function exportZip(d: Doc, log: LogEntry[]) {
     files["run_with_hyphy.txt"] = `To run the same test with HyPhy on a computer or server:\r\n\r\n1. Install HyPhy: https://hyphy.org/installation/\r\n2. Open a terminal in this folder and run:\r\n\r\n${command(d)}\r\n\r\n3. In CodonTrail, choose "Open a saved result" and pick meme.json.\r\n`;
   }
   if (d.result) { files["meme.json"] = d.result.json; files["sites.csv"] = sitesCsv(d.result.parsed.sites, d.threshold, d.masked); }
+  if (d.result?.checks?.length) {
+    const names = new Map(d.seqs.map((s) => [s.id, s.name]));
+    files["holds_up.csv"] = holdCsv(d);
+    d.result.checks.forEach((c, i) => {
+      files[`check_${i + 1}/meme.json`] = c.json;
+      files[`check_${i + 1}/tree.nwk`] = toNewick(parseNewick(c.newick), (l) => names.get(l) ?? l) + "\n";
+      files[`check_${i + 1}/alignment.fasta`] = alignmentFasta({ ...d, masked: c.masked }, true);
+    });
+  }
   download(`${baseName(d)}_codontrail.zip`, zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]))), "application/zip");
 }

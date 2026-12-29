@@ -69,7 +69,7 @@ h1:focus { outline: none; }
 details.panel { display: block; }
 details.panel > * + * { margin-top: var(--space-4); }
 .two { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: var(--space-6); align-items: start; }
-.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-6); }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-6); } .panel > .choices { width: 100%; }
 
 .notice { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-3); padding: 14px 16px; border-radius: var(--radius-md); }
 .notice .row { margin-top: 8px; }
