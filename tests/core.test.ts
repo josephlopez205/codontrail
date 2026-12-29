@@ -1,0 +1,141 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { applyMask, backTranslate, codonNumber, degap, doubtful, type Row } from "../src/core/align";
+import { check, trimFinalStops } from "../src/core/checks";
+import { CODES, getCode, translate, translateCodon } from "../src/core/codes";
+import { parseFasta, prepare, safeName, type Seq } from "../src/core/fasta";
+import { parseMeme, readProgress } from "../src/core/meme";
+import { matchNames, parseNewick, prune, tips, toNewick } from "../src/core/tree";
+
+const lysozyme = () => prepare(parseFasta(readFileSync("public/example/lysozyme.fasta", "utf8"))).seqs;
+const levels = (seqs: Seq[], code = 1) => check(seqs, code).filter((i) => i.level === "stop").map((i) => i.key.split(":")[0]);
+const change = (seqs: Seq[], i: number, dna: (d: string) => string) => seqs.map((s, k) => (k === i ? { ...s, dna: dna(s.dna) } : s));
+
+describe("genetic codes", () => {
+  it("translates with the right table", () => {
+    expect(translate("ATGGCCTGA", getCode(1))).toBe("MA*");
+    expect(translate("ATGGCCTGA", getCode(2))).toBe("MAW");
+    expect(translateCodon("AGA", getCode(2))).toBe("*");
+    expect(translateCodon("ATN", getCode(1))).toBe("X");
+    for (const c of CODES) expect(c.aa).toHaveLength(64);
+  });
+  it("gives the same amino acid as HyPhy's own tables for every codon", () => {
+    const all = readFileSync("public/tools/hyphy/hyphy.data", "latin1");
+    const data = all.slice(all.indexOf("_geneticCodeOptionMatrix = {"));
+    const options = [...data.slice(0, data.indexOf("};")).matchAll(/"([\w-]+)",\s*"/g)].map((m) => m[1]);
+    const letters = /_hyphyAAOrdering\s*=\s*"(\w+)"/.exec(data)![1].replace("X", "*");
+    const table = data.slice(data.search(/_Genetic_Code\s*=\s*\{/));
+    const base = table.slice(0, table.indexOf("};")).replace(/\/\*[\s\S]*?\*\//g, "").match(/\d+/g)!.map(Number);
+    expect(base).toHaveLength(64);
+    const wrong: string[] = [];
+    for (const code of CODES) {
+      const index = options.indexOf(code.hyphy), codes = [...base];
+      expect(index, code.hyphy).toBeGreaterThanOrEqual(0);
+      if (index) {
+        const block = new RegExp(`myModelType\\s*==\\s*${index}\\)[\\s\\S]*?GeneticCodeExclusions`).exec(table);
+        expect(block, code.hyphy).not.toBeNull();
+        for (const m of block![0].matchAll(/_Genetic_Code\s*\[(\d+)\]\s*=\s*(\d+)/g)) codes[Number(m[1])] = Number(m[2]);
+      }
+      codes.forEach((n, i) => {
+        const codon = "ACGT"[i >> 4] + "ACGT"[(i >> 2) & 3] + "ACGT"[i & 3];
+        const ours = translateCodon(codon, code);
+        if (letters[n] !== ours) wrong.push(`${code.hyphy} ${codon}: HyPhy ${letters[n]}, NCBI ${ours}`);
+      });
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe("import", () => {
+  it("reads FASTA and logs each change", () => {
+    const { seqs, log } = prepare(parseFasta(">a/b desc\r\natg--gcu\r\n>9x\nATG\n"));
+    expect(seqs.map((s) => [s.name, s.original, s.dna])).toEqual([["a_b", "a/b", "ATGGCT"], ["s_9x", "9x", "ATG"]]);
+    expect(log).toHaveLength(5);
+  });
+  it("explains files it can't read", () => {
+    for (const t of ["", "#NEXUS\n", "hello", "CLUSTAL W"]) expect(() => parseFasta(t)).toThrow();
+    expect(safeName("???")).toBe("sequence");
+  });
+});
+
+describe("checks", () => {
+  it("raises no serious errors on clean data", () => expect(levels(lysozyme())).toEqual([]));
+  it("catches every planted error", () => {
+    const s = lysozyme();
+    for (let i = 0; i < s.length; i++) {
+      expect(levels(change(s, i, (d) => d.slice(0, 60) + "TAA" + d.slice(63)))).toEqual(["stop"]);
+      expect(levels(change(s, i, (d) => d.slice(0, 60) + d.slice(61)))).toEqual(["frame"]);
+      expect(levels(change(s, i, (d) => d.slice(0, 60) + "J" + d.slice(61)))).toEqual(["chars"]);
+      expect(levels(change(s, i, () => ""))).toEqual(["empty"]);
+    }
+    expect(check([...s, { ...s[0], id: "t8", name: "copy" }], 1).some((i) => i.key.startsWith("same"))).toBe(true);
+    expect(levels([...s, { ...s[1], id: "t8", name: s[0].name.toLowerCase() }])).toEqual(["name"]);
+    expect(levels(s.slice(0, 2))).toEqual(["few"]);
+    expect(levels(s.map((x) => ({ ...x, dna: translate(x.dna, getCode(1)) })))).toEqual(["protein"]);
+  });
+  it("trims only final stops", () => {
+    const s = lysozyme().map((x, i) => (i < 3 ? { ...x, dna: x.dna + "TGA" } : x));
+    const { seqs, trimmed } = trimFinalStops(s, 1);
+    expect(trimmed).toHaveLength(3);
+    expect(seqs.map((x) => x.dna)).toEqual(lysozyme().map((x) => x.dna));
+    expect(trimFinalStops(s, 2).trimmed).toHaveLength(0);
+  });
+  it("suggests another genetic code", () => {
+    const s = lysozyme().map((x) => ({ ...x, dna: "ATGTGAGCC" + x.dna.replace(/(...)/g, (c) => (/^AG[AG]$/.test(c) ? "CGA" : c)) }));
+    expect(check(s, 1).find((i) => i.key.startsWith("code"))?.fixes[0]).toMatchObject({ do: "code" });
+  });
+});
+
+describe("codon alignment", () => {
+  it("returns every original sequence once gaps are removed (500 random cases)", () => {
+    let seed = 42;
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let k = 0; k < 500; k++) {
+      const seqs: Seq[] = Array.from({ length: 4 }, (_, i) => ({ id: `t${i + 1}`, name: `n${i}`, original: "", dna: Array.from({ length: 5 + rnd(20) }, () => "ACGT"[rnd(4)] + "ACGT"[rnd(4)] + "C").join("") }));
+      const width = 30;
+      const aligned = seqs.map((s) => {
+        const p = [...translate(s.dna, getCode(1))];
+        while (p.length < width) p.splice(rnd(p.length + 1), 0, "-");
+        return { header: s.id, seq: p.join("") };
+      });
+      const rows = backTranslate(seqs, aligned, 1);
+      rows.forEach((r, i) => { expect(degap(r)).toBe(seqs[i].dna); expect(r.codons).toHaveLength(width); });
+    }
+  });
+  it("refuses an altered protein", () =>
+    expect(() => backTranslate([{ id: "t1", name: "a", original: "", dna: "ATGGCC" }], [{ header: "t1", seq: "MV" }], 1)).toThrow());
+  it("masks whole codons, keeps numbering and finds doubtful regions", () => {
+    const rows: Row[] = ["AAA", "AAA", "AAA", "AAA"].map((c, i) => ({ id: `t${i}`, name: `n${i}`, codons: [c, i < 2 ? "---" : c, c, c] }));
+    expect(doubtful(rows.map((r, i) => ({ ...r, codons: r.codons.map((c) => (i ? "AAA" : c)) })).concat({ ...rows[0], codons: ["AAA", "AAA", "AAA", "AAA"] }), 1)).toEqual([]); // 1 of 5 is below a quarter
+    expect(doubtful(rows, 1)).toEqual([{ from: 2, to: 2, reason: "up to 2 of 4 sequences have a gap" }]);
+    expect(applyMask(rows, new Set([3]))[0].codons).toEqual(["AAA", "---", "---", "AAA"]);
+    expect(codonNumber(rows[0], 3)).toBe(2);
+    expect(codonNumber(rows[0], 2)).toBeNull();
+  });
+});
+
+describe("tree", () => {
+  it("reads lengths, support, comments, quotes and PAML marks", () => {
+    const t = parseNewick("((A:0.1,'B b':2e-1)95:0.3 #1,C[x]{FG}:1,D #1);");
+    expect(tips(t).map((x) => x.label)).toEqual(["A", "B b", "C", "D"]);
+    expect(toNewick(t, (l) => l.replace(" ", "_"))).toBe("((A:0.1,B_b:0.2):0.3,C:1,D);");
+    for (const bad of ["A,B", "((A,B);", "(A,,B);", "(A:x,B);", "(A,B)) ,C;"]) expect(() => parseNewick(bad)).toThrow();
+  });
+  it("prunes and joins branches", () => expect(toNewick(prune(parseNewick("((A:1,B:1):2,C:1,D:1);"), (l) => l !== "B")!)).toBe("(A:3,C:1,D:1);"));
+  it("accepts exact names only and explains every renamed tip", () => {
+    const rows: Row[] = ["Homo_sapiens", "Pan_troglodytes", "Mus_musculus", "Rattus"].map((name, i) => ({ id: `t${i}`, name, codons: [] }));
+    const m = matchNames(["Homo_sapiens", "pan troglodytes", "Mus_musculis", "Gallus"], rows, {}, {});
+    expect(m.map((x) => x.state)).toEqual(["exact", "suggested", "suggested", "missing"]);
+    expect(m.every((x) => x.why)).toBe(true);
+    expect(matchNames(["Gallus"], rows, {}, { Gallus: { use: "t3" } })[0].state).toBe("approved");
+    expect(matchNames(["Rattus", "Rattus"], rows, {}, {})[1].state).toBe("repeated");
+  });
+});
+
+describe("MEME results", () => {
+  it("reads progress and refuses other files", () => {
+    expect(readProgress("Working on site pattern 74/81 in partition 1")).toEqual({ done: 74, total: 81 });
+    expect(readProgress("hello")).toBeNull();
+    for (const t of ["{", "{}", '{"MLE":{"headers":[["p-value",""]],"content":{"0":[]}},"analysis":{"info":"FEL"}}']) expect(() => parseMeme(t)).toThrow();
+  });
+});

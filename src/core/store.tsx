@@ -1,0 +1,74 @@
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { EMPTY, type Doc, type Step } from "./analysis";
+
+export interface LogEntry { time: string; step: string; text: string }
+interface State { doc: Doc; past: Doc[]; log: LogEntry[] }
+type Action =
+  | { type: "load"; state: State }
+  | { type: "start"; doc: Doc; log: LogEntry[] }
+  | { type: "edit"; patch: (d: Doc) => Partial<Doc>; log: LogEntry[] }
+  | { type: "undo"; entry: LogEntry };
+
+const blank: State = { doc: EMPTY, past: [], log: [] };
+function reduce(s: State, a: Action): State {
+  if (a.type === "load") return a.state;
+  if (a.type === "start") return { doc: a.doc, past: [], log: a.log };
+  if (a.type === "undo") return s.past.length ? { doc: s.past[s.past.length - 1], past: s.past.slice(0, -1), log: [...s.log, a.entry] } : s;
+  return { doc: { ...s.doc, ...a.patch(s.doc) }, past: [...s.past.slice(-49), s.doc], log: [...s.log, ...a.log] };
+}
+
+/* One saved analysis in this browser's own storage. */
+const open = () => new Promise<IDBDatabase>((ok, no) => {
+  const r = indexedDB.open("codontrail", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("saved");
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+async function saved<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await open();
+  try {
+    return await new Promise<T>((ok, no) => {
+      const t = db.transaction("saved", mode), r = act(t.objectStore("saved"));
+      t.oncomplete = () => ok(r.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error);
+    });
+  } finally { db.close(); }
+}
+
+export interface Store {
+  doc: Doc; log: LogEntry[]; canUndo: boolean; ready: boolean; saveFailed: boolean;
+  start: (doc: Doc, step: Step | "file", lines: string[]) => void;
+  edit: (step: Step, text: string | string[], patch: (d: Doc) => Partial<Doc>) => void;
+  undo: () => void; clear: () => Promise<void>;
+}
+const Context = createContext<Store | null>(null);
+export const useStore = (): Store => useContext(Context)!;
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [s, send] = useReducer(reduce, blank);
+  const [ready, setReady] = useState(false), [saveFailed, setSaveFailed] = useState(false);
+  const live = useRef(false), savedResult = useRef<Doc["result"]>(null);
+  useEffect(() => {
+    let current = true;
+    saved("readonly", (o) => o.get("current")).then((v) => { if (current && v?.version === 1 && !live.current) send({ type: "load", state: { doc: { ...EMPTY, ...v.doc }, past: [], log: v.log } }); })
+      .catch(() => {}).finally(() => { if (current) setReady(true); });
+    return () => { current = false; };
+  }, []);
+  useEffect(() => {
+    if (!ready || (!s.doc.seqs.length && !s.doc.result)) return;
+    const save = () => { saved("readwrite", (o) => o.put({ version: 1, doc: s.doc, log: s.log }, "current")).then(() => setSaveFailed(false), () => setSaveFailed(true)); };
+    // A result can take hours to make, so it is saved at once. Small edits wait briefly.
+    if (s.doc.result !== savedResult.current) { savedResult.current = s.doc.result; save(); return; }
+    const t = setTimeout(save, 200);
+    return () => clearTimeout(t);
+  }, [s, ready]);
+  const store = useMemo<Store>(() => {
+    const entries = (step: string, text: string | string[]) => [text].flat().map((t) => ({ time: new Date().toISOString(), step, text: t }));
+    return {
+      doc: s.doc, log: s.log, canUndo: s.past.length > 0, ready, saveFailed,
+      start: (doc, step, lines) => { live.current = true; send({ type: "start", doc, log: entries(step, lines) }); },
+      edit: (step, text, patch) => send({ type: "edit", patch, log: entries(step, text) }),
+      undo: () => send({ type: "undo", entry: entries("undo", `Undid: ${[...s.log].reverse().find((l) => l.step !== "undo")?.text ?? "the last change"}`)[0] }),
+      clear: async () => { send({ type: "load", state: blank }); await saved("readwrite", (o) => o.delete("current")).catch(() => {}); },
+    };
+  }, [s, ready, saveFailed]);
+  return <Context.Provider value={store}>{children}</Context.Provider>;
+}

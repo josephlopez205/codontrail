@@ -1,0 +1,36 @@
+import { Link, useTitle } from "../router";
+
+const PARTS: [string, string, React.ReactNode][] = [
+  ["before", "Before you start", <>
+    <p>You need the <strong>coding sequence (CDS)</strong> of one gene from several species, in one FASTA file. FASTA is plain text: a line with <code>&gt;</code> and a name, then the bases.</p>
+    <pre>{">Homo_sapiens\nATGAAGGCTCTCATTGTT...\n>Pan_troglodytes\nATGAAGGCTCTCATTGTT..."}</pre>
+    <ul><li>Use the same gene in every species, not a related copy of it.</li><li>Use one sequence per species. For several samples of one species, a different kind of test fits better.</li><li>Three sequences is the minimum. Ten or more gives a fairer chance of finding something.</li><li>Leave out introns. Download “CDS”, not “gene” or “mRNA”.</li></ul></>],
+  ["checks", "What the checks mean", <>
+    <dl className="terms"><div><dt>Stop codon inside a sequence</dt><dd>The gene appears to end too early. Common reasons are a pseudogene, a sequencing error, a wrong starting frame or the wrong genetic code. Look at the source record before you decide.</dd></div>
+      <div><dt>Doesn't divide into whole codons</dt><dd>Bases come in threes. If one or two are left over, something is missing or extra. CodonTrail won't guess where. <a href="https://www.agap-ge2pop.org/macse/">MACSE</a> is a free aligner made for sequences with frameshifts.</dd></div>
+      <div><dt>Identical sequences</dt><dd>They do no harm, but they slow the test and add nothing.</dd></div>
+      <div><dt>Final stop codon removed</dt><dd>Normal. The test expects sequences without it, so CodonTrail removes it and records that.</dd></div></dl></>],
+  ["review", "Reviewing the alignment", <>
+    <p>This is the step most worth your time. A misplaced gap puts unrelated codons in one column, and the test sees rapid change.</p>
+    <p>CodonTrail flags a site when at least a quarter of the sequences have a gap there. It also flags runs of five or more sites where, on average, fewer than 30% of sequence pairs share an amino acid. These are simple rules, so scan the rest yourself.</p>
+    <p><strong>Mask</strong> removes whole codons from the test, for every species. Site numbers never change. You can undo it at any time.</p></>],
+  ["tree", "The tree", <>
+    <p>The tree tells the test who is related to whom. A published species tree is best. If you don't have one, CodonTrail builds one from your alignment with FastTree.</p>
+    <p>The names in the tree must match your sequences. Only exact matches are accepted automatically. For the rest, you see what differs and decide.</p></>],
+  ["result", "Reading the result", <>
+    <p>Each dot in the plot is one codon site. <strong>Higher means stronger evidence.</strong> Dots above the dashed line are at or below your threshold.</p>
+    <dl className="terms"><div><dt>A site above the line</dt><dd>The evidence is consistent with episodic selection there: some branches changed the protein faster than expected. It is not proof. Select the site, look at its codons, and ask whether the alignment around it is sound.</dd></div>
+      <div><dt>No sites above the line</dt><dd>No clear evidence in this dataset. Selection may still have happened. The lysozyme example is like this: earlier studies found signals on particular branches, which is a different question from the one MEME asks about sites.</dd></div>
+      <div><dt>p-value</dt><dd>How surprising the data would be without episodic selection at that site. Many sites are tested, so a few low values are expected by chance.</dd></div>
+      <div><dt>α and β+</dt><dd>The rate of silent changes, and the highest rate of protein-altering changes. Single-site values are rough, and very large ones only mean “much higher”.</dd></div></dl></>],
+  ["large", "Large datasets", <>
+    <p>The alignment view handles hundreds of sequences. The test is the slow part: its time grows with the number of sequences and of different sites. It can run for hours in a browser.</p>
+    <p>The Test step offers a download with everything HyPhy needs and the exact command. When that run finishes, open the <code>.json</code> file from the Import step to explore it here.</p></>],
+];
+export function Guide() {
+  useTitle("Guide | CodonTrail");
+  return <main className="page guide"><h1>Guide</h1><p className="lead">What to bring, what each step is for, and how to read what comes out.</p>
+    <nav className="toc" aria-label="On this page">{PARTS.map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}</nav>
+    {PARTS.map(([id, t, body]) => <section key={id} id={id}><h2>{t}</h2>{body}</section>)}
+    <div className="row"><Link className="btn primary" to="/analyze">Start with my sequences</Link></div></main>;
+}

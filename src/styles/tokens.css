@@ -1,0 +1,78 @@
+/* Values from design-system/tokens.json */
+:root {
+  color-scheme: light dark;
+  --paper: #f1efdf;
+  --sheet: #fffdf5;
+  --sunken: #e5e2cd;
+  --line: #cfcab2;
+  --control: #7b7760;
+  --ink: #1d2a21;
+  --ink-muted: #535d4d;
+  --forest: #1f5138;
+  --on-forest: #fffdf5;
+  --sign: #1f5138;
+  --on-sign: #fffdf5;
+  --forest-soft: #d8e5d1;
+  --blaze: #f4bd1b;
+  --on-blaze: #1d2a21;
+  --focus: #1c62b8;
+  --stop: #a3281c;
+  --stop-soft: #f7dcd2;
+  --caution: #7a5000;
+  --caution-soft: #f8e8bd;
+  --base-a: #0f6b45;
+  --on-base-a: #ffffff;
+  --base-c: #4a86dd;
+  --on-base-c: #0d1510;
+  --base-g: #d98a12;
+  --on-base-g: #0d1510;
+  --base-t: #a83a6e;
+  --on-base-t: #ffffff;
+  --plot-hit: #1f5138;
+  --plot-rest: #a09d86;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 40px;
+  --radius-sm: 3px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --font-sign: "National Park Variable", "Trebuchet MS", sans-serif;
+  --font-text: "Atkinson Hyperlegible Next Variable", Verdana, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", Consolas, monospace;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141a16;
+    --sheet: #1c241f;
+    --sunken: #0f1411;
+    --line: #36423a;
+    --control: #7c8a7f;
+    --ink: #eef0e2;
+    --ink-muted: #b0b8a6;
+    --forest: #8fcf9f;
+    --on-forest: #10241a;
+    --sign: #1f5138;
+    --on-sign: #fffdf5;
+    --forest-soft: #274232;
+    --blaze: #f4bd1b;
+    --on-blaze: #1d2a21;
+    --focus: #8dbcf5;
+    --stop: #ffa08d;
+    --stop-soft: #47231c;
+    --caution: #f0c662;
+    --caution-soft: #3f3413;
+    --base-a: #2f9e68;
+    --on-base-a: #0d1510;
+    --base-c: #3f7fe0;
+    --on-base-c: #0d1510;
+    --base-g: #c98c22;
+    --on-base-g: #0d1510;
+    --base-t: #b84a86;
+    --on-base-t: #ffffff;
+    --plot-hit: #8fcf9f;
+    --plot-rest: #647168;
+  }
+}

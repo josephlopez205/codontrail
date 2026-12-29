@@ -1,0 +1,133 @@
+/* Drives the built app in Chrome. Usage: node tests/e2e/run.mjs <messy|example|saved|pages|large> [screenshot folder]
+   Needs `npm run build` first. Set CHROME to the browser's path if it isn't found. */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import puppeteer from "puppeteer-core";
+
+const [name, shots] = process.argv.slice(2);
+const chrome = process.env.CHROME ?? ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
+const port = { messy: 4301, example: 4302, saved: 4303, pages: 4304, large: 4305 }[name], url = `http://127.0.0.1:${port}`;
+const server = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, PORT: String(port) } });
+await new Promise((ok) => server.stdout.once("data", ok));
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 170_000 });
+const page = await browser.newPage(), dir = mkdtempSync(join(tmpdir(), "codontrail-")), problems = [], requests = [];
+await page.setViewport({ width: 1280, height: 860 });
+page.on("console", (m) => { if (m.type() === "error" || /Content Security/.test(m.text())) problems.push(m.text()); });
+page.on("pageerror", (e) => problems.push(String(e)));
+page.on("request", (r) => requests.push({ method: r.method(), url: r.url(), body: r.postData() ?? "" }));
+const shot = (n, full = true) => shots && page.screenshot({ path: join(shots, `${name}-${n}.png`), fullPage: full });
+const click = async (text) => { const h = await page.waitForSelector(`::-p-xpath(//*[self::button or self::a or self::summary][contains(normalize-space(.), "${text}")][not(@disabled)])`, { visible: true, timeout: 15_000 }); await h.evaluate((e) => e.click()); };
+const title = (text, timeout = 15_000) => page.waitForFunction((t) => document.querySelector("h1")?.textContent.includes(t), { timeout }, text);
+const file = (n, text) => { const p = join(dir, n); writeFileSync(p, text); return p; };
+const choose = async (button, path) => { const [c] = await Promise.all([page.waitForFileChooser(), click(button)]); await c.accept([path]); };
+const text = () => page.evaluate(() => document.body.innerText);
+const read = (p) => readFileSync(p, "utf8");
+
+const journeys = {
+  /* Planted errors, gaps, near-miss tree names, masking and a real MEME run. */
+  async messy() {
+    const all = read("tests/fixtures/bglobin.fasta").split(">").slice(1).map((r) => r.trim().split("\n"));
+    const s = Object.fromEntries(all.map(([n, d]) => [n, d.slice(0, 120)]));
+    const cut = (d) => d.slice(0, 45) + d.slice(54);
+    const fasta = [["human", s.human + "TAA"], ["tarsier/1", s.tarsier], ["cow", cut(s.cow)], ["sheep", cut(s.sheep)], ["rat", s.rat], ["mouse", s.mouse.toLowerCase()], ["chicken", s.chicken],
+      ["broken", s.pig.slice(1)], ["pseudo", s.hare.slice(0, 30) + "TAG" + s.hare.slice(33)], ["twin", s.rat]].map(([n, d]) => `>${n}\n${d}\n`).join("");
+    await page.goto(`${url}/analyze`); await title("Bring your sequences");
+    await choose("Choose a file", file("messy.fasta", fasta)); await title("Your sequences are in");
+    assert.match(await text(), /was tarsier\/1/);
+    await shot("1-import"); await click("Check the sequences"); await title("2 problems to fix"); await shot("2-check");
+    assert.equal(await page.$eval(".step-foot .primary", (b) => b.disabled), true);
+    await page.goto(`${url}/analyze/test`); await title("2 problems to fix"); // steps can't be skipped by address
+    await click("Exclude broken"); await click("Exclude pseudo"); await click("Keep one"); await title("worth a look");
+    await click("Undo last change"); await page.waitForFunction(() => /are identical/.test(document.body.innerText)); await click("Keep one");
+    await click("Continue to alignment"); await click("Align 7 sequences"); await title("Your codons are lined up"); await shot("3-align");
+    await click("Review the alignment"); await title("to look at"); await shot("4-review");
+    await click("Mask 3 codons"); await title("All regions reviewed"); await shot("5-reviewed");
+    await click("Continue to tree"); await title("Add a family tree"); await shot("6-tree");
+    await choose("Choose a tree file", file("t.nwk", "((Human,tarsier/1),((cow,shep),((rat,mouse),gorilla)),chicken);")); await title("Match the names"); await shot("7-names");
+    await click("Approve all 2 suggested pairs"); await click("Remove from tree"); await title("Tree and sequences match"); await shot("8-matched");
+    await click("Continue to the test"); await title("Which sites show"); await shot("9-test");
+    await click("Run the test"); await page.waitForFunction(() => /Testing site pattern/.test(document.body.innerText), { timeout: 60_000 }); await shot("10-running");
+    await click("Cancel the test"); await title("Which sites show"); await click("Run the test");
+    await page.waitForFunction(() => location.pathname === "/analyze/results" || document.querySelector(".notice.stop"), { timeout: 160_000 });
+    assert.equal(await page.evaluate(() => location.pathname), "/analyze/results", await text());
+    const body = await text();
+    assert.match(body, /7 sequences, 40 codons, 3 masked/); assert.match(body, /Recombination was not checked\./);
+    await page.reload(); await page.waitForSelector(".plot"); assert.match(await text(), /40 codons, 3 masked/); await shot("11-results"); // resumes after closing
+    assert.equal(await page.$$eval(".plot circle", (c) => c.length), 37); // masked sites are not drawn as results
+  },
+  /* The example with FastTree and a full MEME run; compares with the saved result. */
+  async example() {
+    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await click("Use the lysozyme example"); await title("Your sequences are in");
+    await click("Check the sequences"); await title("worth a look"); await click("Continue to alignment"); await click("Align 7 sequences"); await title("lined up");
+    await click("Review the alignment"); await title("No doubtful regions"); await click("Continue to tree"); await title("Tree and sequences match"); await shot("1-tree");
+    await click("Continue to the test"); await title("Which sites show"); await shot("2-test"); await click("Run the test"); await title("No site shows", 165_000); await shot("3-results");
+    const fresh = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("codontrail", 1); r.onsuccess = () => setTimeout(() => { const g = r.result.transaction("saved").objectStore("saved").get("current"); g.onsuccess = () => ok(g.result.doc.result.parsed.sites.map((s) => s.p)); }, 900); }));
+    const saved = JSON.parse(read("public/example/meme.json")).MLE.content["0"].map((r) => r[6]);
+    const worst = Math.max(...fresh.map((p, i) => Math.abs(p - saved[i]))); console.log("  largest p-value difference from the saved run:", worst.toFixed(5));
+    assert.equal(fresh.length, 130); assert.ok(worst < 0.03);
+    await click("Back"); await title("Which sites"); await click("Back"); await title("Tree and sequences match"); await click("Build one from the alignment instead");
+    await page.waitForFunction(() => /FastTree 2.2.0/.test(document.body.innerText) || document.querySelector(".log details")); await title("Tree and sequences match"); await shot("4-fasttree");
+  },
+  /* Opening files made elsewhere, refusing the wrong ones, report and download. */
+  async saved() {
+    const json = join(process.cwd(), "public/example/meme.json"), fasta = join(process.cwd(), "public/example/lysozyme.fasta");
+    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await click("Already have a MEME result");
+    await choose("Choose the MEME result", file("bad.json", "{}")); await click("Open without it"); await page.waitForFunction(() => /can't be opened/.test(document.body.innerText));
+    await choose("Result: bad.json", json); await choose("Add the alignment and open", join(process.cwd(), "tests/fixtures/bglobin.fasta")); await page.waitForFunction(() => /doesn't fit the result/.test(document.body.innerText));
+    await choose("Add the alignment and open", fasta); await title("No site shows"); await shot("1-results");
+    await click("Table of all 130 sites"); await page.$eval(".plot svg", (e) => e.focus()); await page.keyboard.press("ArrowRight"); assert.match(await text(), /Site 18, p =/); await shot("2-table");
+    const cdp = await page.createCDPSession(); await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir }); await click("Download everything"); await new Promise((r) => setTimeout(r, 1500));
+    assert.ok(existsSync(join(dir, "meme_codontrail.zip")));
+    await click("Printable report"); await page.waitForSelector(".report"); await shot("3-report"); if (shots) await page.pdf({ path: join(shots, "report.pdf"), format: "A4" });
+    await page.goto(`${url}/analyze`); await page.waitForSelector(".drop"); const input = await page.waitForSelector(".drop input"); await input.uploadFile(file("x.txt", "not fasta")); await page.waitForFunction(() => /That didn't work/.test(document.body.innerText));
+  },
+  /* 300 sequences of 432 codons: everything up to the test must stay usable. */
+  async large() {
+    const base = read("tests/fixtures/bglobin.fasta").split(">").slice(1).map((r) => r.trim().split("\n")[1]);
+    let seed = 5; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+    const fasta = Array.from({ length: 300 }, (_, k) => { const s = [...(base[k % 17] + base[(k + 1) % 17] + base[(k + 2) % 17])]; for (let i = 0; i < 40; i++) { const at = rnd(432) * 3 + 2, c = "CT"[rnd(2)]; s[at] = c; } if (k % 9 === 0) s.splice(300, 30); return `>Species_${k}\n${s.join("")}`; }).join("\n");
+    const time = async (label, work, limit) => { const t = Date.now(); await work(); const s = (Date.now() - t) / 1000; console.log(`  ${label}: ${s.toFixed(1)} s`); assert.ok(s < limit, `${label} took ${s} s`); };
+    await page.goto(`${url}/analyze`); await title("Bring your sequences");
+    await time("import", async () => { await choose("Choose a file", file("large.fasta", fasta)); await title("Your sequences are in"); }, 5);
+    await time("check", async () => { await click("Check the sequences"); await page.waitForFunction(() => /look good|worth a look|to fix/.test(document.querySelector("h1").textContent)); }, 5); await shot("1-check");
+    await time("open align", async () => { await click("Continue to alignment"); await title("Line up"); }, 5);
+    await time("align", async () => { await click("Align 300 sequences"); await title("lined up", 90_000); }, 90); await click("Review the alignment"); await page.waitForSelector(".grid-box");
+    await time("scroll 60 frames", () => page.evaluate(async () => { const g = document.querySelector(".grid-box"); for (let i = 0; i < 60; i++) { g.scrollLeft += 150; g.scrollTop += 40; await new Promise(requestAnimationFrame); } }), 4); await shot("2-review");
+    if (/to look at/.test(await page.$eval("h1", (e) => e.textContent))) await click(await page.$$eval("button", (b) => (b.some((x) => x.textContent === "Keep all") ? "Keep all" : "Keep")));
+    await click("Continue to tree"); await title("Add a family tree"); await time("tree", async () => { await click("Build a tree"); await title("Tree and sequences match", 120_000); }, 120);
+    await click("Continue to the test"); await title("Which sites"); assert.match(await text(), /large analysis for a browser/); await shot("3-test");
+  },
+  /* Home, guide and about at three widths, plus reduced motion. */
+  async pages() {
+    await page.goto(url); await page.waitForSelector("h1"); await new Promise((r) => setTimeout(r, 3800)); await shot("home-0", false);
+    const at = async (t, n) => { await page.evaluate((t) => { const b = document.querySelector(".hike"); scrollTo(0, b.offsetTop + t * (b.offsetHeight - innerHeight)); }, t); await new Promise((r) => setTimeout(r, 1300)); await shot(n, false); };
+    for (const [t, n] of [[0, "hike-0"], [2 / 6, "hike-2"], [3 / 6, "hike-3"], [1, "hike-6"]]) await at(t, n);
+    for (const id of [".demo", ".finding", ".privacy"]) { await page.$eval(id, (e) => e.scrollIntoView({ block: "center" })); await new Promise((r) => setTimeout(r, id === ".privacy" ? 2200 : 300)); await shot(`home${id.replace(".", "-")}`, false); }
+    for (let i = 0; i < 3; i++) await page.click('[aria-label="Move the gap left"]'); assert.match(await text(), /No changes at all/);
+    const fits = async (w, p) => { await page.setViewport({ width: w, height: 780, deviceScaleFactor: 1 }); await page.goto(url + p); await page.waitForSelector("h1"); await new Promise((r) => setTimeout(r, 400)); const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(over <= 0, `${p} is ${over}px too wide at ${w}`); };
+    for (const p of ["/", "/analyze", "/guide", "/about"]) for (const w of [360, 768]) await fits(w, p);
+    await fits(390, "/"); await new Promise((r) => setTimeout(r, 3600)); await shot("phone-0", false); await at(5 / 6, "phone-hike");
+    await fits(390, "/analyze"); await shot("phone-import");
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]); await fits(1280, "/"); assert.ok(await page.$(".still-walk")); await shot("still");
+    await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]); await fits(1280, "/"); await new Promise((r) => setTimeout(r, 3600)); await shot("dark", false); await fits(1280, "/guide"); await shot("guide-dark");
+    await page.emulateMediaFeatures([]); await fits(1280, "/about"); await shot("about");
+    await page.goto(url); await click("See a finished example"); await title("No site shows"); await shot("finished");
+  },
+};
+let failed = false;
+try {
+  await journeys[name]();
+  if (name !== "large") {
+    const audit = async (path) => { await page.goto(url + path); await page.waitForSelector("h1"); await new Promise((r) => setTimeout(r, 500)); const source = read("node_modules/axe-core/axe.min.js"); await page.evaluate(source);
+      const bad = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }).then((r) => r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(", ")} ${v.nodes[0].failureSummary?.split("\n")[1] ?? ""}`)));
+      assert.deepEqual(bad, [], `accessibility on ${path}`); };
+    for (const p of name === "pages" ? ["/", "/guide", "/about"] : name === "messy" ? ["/analyze/import", "/analyze/check", "/analyze/align", "/analyze/review", "/analyze/tree", "/analyze/test", "/analyze/results"] : ["/analyze"]) await audit(p);
+  }
+  const outside = requests.filter((r) => !r.url.startsWith(url) && !/^(blob|data):/.test(r.url)), sent = requests.filter((r) => r.method !== "GET" || r.body);
+  assert.deepEqual(outside, [], "requests left this site"); assert.deepEqual(sent, [], "data was sent"); assert.deepEqual(problems, [], "console errors");
+  console.log(`PASS ${name}: ${requests.length} requests, all GET, all to this site`);
+} catch (e) { failed = true; await shot("FAILED"); console.log(`FAIL ${name}: ${e.message}\n${String(e.stack).split("\n").filter((l) => l.includes("run.mjs")).slice(0, 2).join("\n")}\nconsole: ${problems.join(" | ")}`); }
+await browser.close(); server.kill(); process.exit(failed ? 1 : 0);
