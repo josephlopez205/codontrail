@@ -1,7 +1,9 @@
 import { applyMask, backTranslate, type Row } from "./align";
+import { branchNewick, branchProgress, inner } from "./branches";
 import { getCode, translate } from "./codes";
 import { parseFasta, toFasta, type Seq } from "./fasta";
 import { readProgress } from "./meme";
+import type { Node } from "./tree";
 
 /** Changes whenever a file in public/tools does. Set in vite.config.ts. */
 declare const __TOOLS__: string;
@@ -52,10 +54,22 @@ const idFasta = (rows: Row[]) => toFasta(rows.map((r) => ({ name: r.id, dna: r.c
 export const buildTree = (rows: Row[]): Run<string> =>
   then(run({ tool: "fasttree", args: ["-nt", "-gtr", "-out", "/out.nwk", "/in.fa"], files: { "/in.fa": idFasta(rows) }, outputs: ["/out.nwk"] }), (f) => f["/out.nwk"]!);
 
-export function runMeme(rows: Row[], masked: ReadonlySet<number>, newick: string, codeId: number, threshold: number, onProgress: (done: number, total: number) => void): Run<string> {
+export interface Progress { phase: string; done: number; total: number }
+
+export function runMeme(rows: Row[], masked: ReadonlySet<number>, newick: string, codeId: number, threshold: number, onProgress: (p: Progress) => void): Run<string> {
   return then(run({
     tool: "hyphy",
     args: ["LIBPATH=/hyphy", "/hyphy/TemplateBatchFiles/SelectionAnalyses/MEME.bf", "--code", getCode(codeId).hyphy, "--alignment", "/in.fasta", "--tree", "/in.nwk", "--branches", "All", "--pvalue", String(threshold), "--output", "/out.json"],
     files: { "/in.fasta": idFasta(applyMask(rows, masked)), "/in.nwk": newick }, outputs: ["/out.json"],
-  }, (line) => { const p = readProgress(line); if (p) onProgress(p.done, p.total); }), (f) => f["/out.json"]!);
+  }, (line) => { const p = readProgress(line); if (p) onProgress({ phase: "Testing site pattern", ...p }); }), (f) => f["/out.json"]!);
+}
+
+/** Tests branches with aBSREL. Null means every branch. The tree comes from branchTree. */
+export function runAbsrel(rows: Row[], masked: ReadonlySet<number>, tree: Node, chosen: ReadonlySet<string> | null, codeId: number, onProgress: (p: Progress) => void): Run<string> {
+  const read = branchProgress(inner(tree).length);
+  return then(run({
+    tool: "hyphy",
+    args: ["LIBPATH=/hyphy", "/hyphy/TemplateBatchFiles/SelectionAnalyses/aBSREL.bf", "--code", getCode(codeId).hyphy, "--alignment", "/in.fasta", "--tree", "/in.nwk", "--branches", chosen ? "Foreground" : "All", "--output", "/out.json"],
+    files: { "/in.fasta": idFasta(applyMask(rows, masked)), "/in.nwk": branchNewick(tree, chosen ?? undefined) }, outputs: ["/out.json"],
+  }, (line) => { const p = read(line); if (p) onProgress(p); }), (f) => f["/out.json"]!);
 }

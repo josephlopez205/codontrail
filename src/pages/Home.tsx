@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { reached, STEPS } from "../core/analysis";
+import { hasResult, reached, STEPS } from "../core/analysis";
 import { exampleFinished } from "../core/start";
 import { useStore } from "../core/store";
 import { translateCodon, getCode } from "../core/codes";
@@ -38,7 +38,7 @@ const BIRDS = ["ATG", "GCC", "AAA", "GTC", "TTC", "GAA", "TGT"];
 const FLOCK = [[-40, 60, 0, 0], [60, -50, 62, 30], [-90, -30, -62, 30], [120, 70, 124, 60], [-30, 120, -124, 60], [30, -90, 186, 90], [-150, 10, -186, 90]];
 function Hero({ calm }: { calm: boolean }) {
   const { doc, start } = useStore(), [busy, setBusy] = useState(false), [error, setError] = useState(""), scene = useRef<SVGSVGElement>(null);
-  const has = doc.seqs.length > 0 || !!doc.result;
+  const has = doc.seqs.length > 0 || hasResult(doc);
   useEffect(() => {
     if (calm) return;
     let frame = 0;

@@ -24,12 +24,20 @@ const PARTS: [string, string, React.ReactNode][] = [
       <div><dt>No sites above the line</dt><dd>No clear evidence in this dataset. Selection may still have happened. The lysozyme example is like this: earlier studies found signals on particular branches, which is a different question from the one MEME asks about sites. The beta-globin example shows what a result with sites looks like.</dd></div>
       <div><dt>p-value</dt><dd>How surprising the data would be without episodic selection at that site. Many sites are tested, so a few low values are expected by chance.</dd></div>
       <div><dt>α and β+</dt><dd>The rate of silent changes, and the highest rate of protein-altering changes. Single-site values are rough, and very large ones only mean “much higher”.</dd></div></dl></>],
+  ["branches", "Testing branches", <>
+    <p>The branch test asks a different question: did some species, or one of their ancestors, change the protein unusually fast? You can mark the branches that fit your question, or test all of them.</p>
+    <dl className="terms"><div><dt>What is a branch?</dt><dd>A line in the tree. It stands for the changes between two splits, or on the way to one species. “Branch to cow and sheep” is the shared history of cow and sheep, before they separated. The beta-globin example shows three branches with evidence of selection.</dd></div>
+      <div><dt>Choose before you look</dt><dd>Decide from your biological question, such as a change of diet or habitat. If you run the test, see an interesting branch and then test only that one, its p-value is no longer reliable. CodonTrail keeps every run and reports them all.</dd></div>
+      <div><dt>Corrected p</dt><dd>Testing many branches produces more chance findings, so p-values are corrected (Holm-Bonferroni). Testing 3 branches instead of 30 makes a real signal easier to find.</dd></div>
+      <div><dt>Highest dN/dS</dt><dd>The rate of protein-altering changes compared with silent ones, for the fastest group of sites on that branch. Values above 1 are only a hint. Short branches often show “&gt;1000” because they have almost no silent changes.</dd></div></dl></>],
   ["hold", "Does the result hold up?", <>
     <p>A site can reach the threshold because of selection, or because of a choice made on the way, such as the tree or a doubtful stretch of alignment. On the Results step you can run the same test again with one of those changed.</p>
     <dl className="terms"><div><dt>Holds in every run</dt><dd>The site doesn't depend on the choices you tried. That makes it a better candidate, but it is still not proof.</dd></div>
       <div><dt>Changes</dt><dd>The site reaches the threshold in some runs only. Compare the p-values. A move from 0.09 to 0.11 means little. A move from 0.01 to 0.6 means the site depends on that choice.</dd></div>
       <div><dt>Masked in a run</dt><dd>The site was left out of one run, so there is nothing to compare there.</dd></div></dl>
     <p>Report every run you made. Picking the one you like best makes the finding unreliable.</p></>],
+  ["methods", "Writing it up", <>
+    <p>The Results step drafts a methods paragraph from what you did, with program versions and references. Fill in the parts in [brackets] and check the rest. It leaves nothing out on purpose, so extra runs and masked sites are mentioned.</p></>],
   ["large", "Large datasets", <>
     <p>The alignment view handles hundreds of sequences. The test is the slow part: its time grows with the number of sequences and of different sites. It can run for hours in a browser.</p>
     <p>The Test step offers a download with everything HyPhy needs and the exact command. When that run finishes, open the <code>.json</code> file from the Import step to explore it here.</p></>],

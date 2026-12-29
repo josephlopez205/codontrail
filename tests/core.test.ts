@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyMask, backTranslate, codonNumber, degap, doubtful, type Row } from "../src/core/align";
+import { branchName, branchNewick, branchProgress, inner, nameBranches, parseAbsrel } from "../src/core/branches";
 import { check, trimFinalStops } from "../src/core/checks";
 import { CODES, getCode, translate, translateCodon } from "../src/core/codes";
 import { parseFasta, prepare, safeName, type Seq } from "../src/core/fasta";
@@ -150,6 +151,39 @@ describe("does the result hold up", () => {
     expect(rows.map((r) => [r.site, r.verdict])).toEqual([[1, "holds"], [2, "changes"], [3, "changes"], [4, "untested"], [5, "untested"]]);
     expect(rows[3].p).toEqual([0.02, null]);
     expect(rows[4].p).toEqual([null, 0.03]);
+  });
+});
+
+describe("branches", () => {
+  const ids = (l: string) => l;
+  it("joins a two-sided root into one branch and names every other", () => {
+    const t = nameBranches(parseNewick("(((a:1,b:1)0.9:2,c:1):1,(d:1,e:1):3);"), ids), n = inner(t);
+    expect(n.map((x) => x.label)).toEqual(["n1", "a", "b", "c", "n2", "d", "e"]);
+    expect(branchNewick(t, new Set(["n2", "a"]))).toBe("((a{Foreground}:1,b:1)n1:2,c:1,(d:1,e:1)n2{Foreground}:4);");
+    expect(sameBranching("(((a,b),c),(d,e));", branchNewick(t))).toBe(true);
+    expect(branchNewick(nameBranches(parseNewick("(a:1,((b,c),(d,e)):2);"), ids))).toBe("(a:3,(b,c)n1,(d,e)n2);");
+    expect(n.map((x) => branchName(x, ids)).filter((x) => /^Branch/.test(x))).toEqual(["Branch to a and b", "Branch to d and e"]);
+  });
+  it("reads a real aBSREL file and refuses others", () => {
+    const r = parseAbsrel(readFileSync("tests/fixtures/lysozyme-absrel.json", "utf8"));
+    expect(r.branches.filter((b) => b.tested).map((b) => b.name)).toEqual(["Node5"]);
+    expect(r.branches.find((b) => b.name === "Node5")!.corrected).toBeCloseTo(0.1883, 4);
+    expect(() => parseAbsrel(readFileSync("public/example/meme.json", "utf8"))).toThrow(/different test/);
+    expect(() => parseMeme(readFileSync("tests/fixtures/lysozyme-absrel.json", "utf8"))).toThrow();
+  });
+  it("matches the saved beta-globin run to the example's names", () => {
+    const r = parseAbsrel(readFileSync("public/example/globin-absrel.json", "utf8")), fasta = [...readFileSync("public/example/globin.fasta", "utf8").matchAll(/^>(\S+)/gm)].map((m) => m[1]), nodes = inner(parseNewick(r.tree + ";"));
+    expect(Object.values(r.names)).toEqual(fasta);
+    expect(r.branches.filter((b) => b.corrected! <= 0.05).map((b) => branchName(nodes.find((n) => n.label === b.name)!, (t) => r.names[t])).sort()).toEqual(["Branch to hamster, rat and mouse", "Branch to human and tarsier", "sheep"]);
+  });
+  it("follows both rounds and counts repeated lines once", () => {
+    const f = branchProgress(2), row = "|   t1   |   0.04   |    2     |";
+    expect(f(row)).toBeNull();
+    expect(f("### Determining the optimal number of rate classes")).toMatchObject({ done: 0, total: 2 });
+    expect(f("|   Branch   |  Length  |  Rates |")).toBeNull();
+    expect(f(row)).toMatchObject({ done: 1 }); expect(f(row)).toBeNull();
+    expect(f("### Testing selected branches for selection")).toMatchObject({ phase: "Testing the branches", done: 0 });
+    expect(f("|   t1   |     1    |   0.46 (100.00%)   |")).toMatchObject({ done: 1 });
   });
 });
 

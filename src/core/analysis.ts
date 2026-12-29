@@ -1,6 +1,7 @@
 import { doubtful, GAP, type Region, type Row } from "./align";
 import { check, trimFinalStops, type Issue } from "./checks";
 import type { Seq } from "./fasta";
+import { nameBranches, type BranchRun } from "./branches";
 import type { Check } from "./holdup";
 import type { MemeResult } from "./meme";
 import { matchNames, prune, tips, toNewick, type Decision, type Match, type Node } from "./tree";
@@ -17,13 +18,16 @@ export interface Doc {
   rows: Row[] | null; dropped: string[]; regions: Region[]; decided: string[]; masked: number[];
   tree: Node | null; treeSource: "yours" | "fasttree" | null; decisions: Record<string, Decision>;
   threshold: number; result: { json: string; parsed: MemeResult; settings: Settings; checks?: Check[] } | null;
+  /** Every aBSREL run, oldest first. None is ever replaced, so a result can't be picked and the rest hidden. */
+  branchRuns: BranchRun[];
 }
 export const EMPTY: Doc = {
   title: "", example: false, codeId: 1, seqs: [], excluded: [], accepted: [], rows: null, dropped: [], regions: [], decided: [], masked: [],
-  tree: null, treeSource: null, decisions: {}, threshold: 0.1, result: null,
+  tree: null, treeSource: null, decisions: {}, threshold: 0.1, result: null, branchRuns: [],
 };
 
-const noResult = { result: null };
+export const noResult: Pick<Doc, "result" | "branchRuns"> = { result: null, branchRuns: [] };
+export const hasResult = (d: Doc) => !!d.result || d.branchRuns.length > 0;
 const noTree = { ...noResult };
 /** What must be cleared when an earlier step changes. An uploaded tree survives; a built one does not. */
 export const resetAlignment = (d: Doc): Partial<Doc> => ({
@@ -53,6 +57,11 @@ export function treeState(d: Doc): TreeState {
   const kept = prune(d.tree, (l) => ids.has(l));
   return { matches, lonely, ready, node: kept, newick: kept && toNewick(kept, (l) => ids.get(l)!.id) };
 }
+/** The tree for the branch test: unrooted, with a name on every branch. */
+export function branchTree(d: Doc): Node | null {
+  const s = treeState(d), ids = new Map(s.matches.filter((m) => m.row).map((m) => [m.tip, m.row!.id]));
+  return s.node ? nameBranches(s.node, (l) => ids.get(l) ?? l) : null;
+}
 /** The same tree with readable names, for export and display. */
 export function namedNewick(d: Doc, withSupport = false): string {
   const s = treeState(d), names = new Map(s.matches.filter((m) => m.row).map((m) => [m.tip, m.row!.name]));
@@ -61,13 +70,13 @@ export function namedNewick(d: Doc, withSupport = false): string {
 
 /** The furthest step the user may open. */
 export function reached(d: Doc): number {
-  if (d.result && !d.seqs.length) return 6;
+  if (hasResult(d) && !d.seqs.length) return 6;
   if (!d.seqs.length) return 0;
   if (openIssues(d).some((i) => i.level === "stop")) return 1;
   if (!d.rows) return 2;
   if (undecided(d).length) return 3;
   if (!treeState(d).ready) return 4;
-  return d.result ? 6 : 5;
+  return hasResult(d) ? 6 : 5;
 }
 
 export function size(d: Doc): { sequences: number; codons: number; patterns: number } {

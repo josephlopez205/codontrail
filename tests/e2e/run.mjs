@@ -1,4 +1,4 @@
-/* Drives the built app in Chrome. Usage: node tests/e2e/run.mjs <messy|example|saved|pages|large|holdup> [screenshot folder]
+/* Drives the built app in Chrome. Usage: node tests/e2e/run.mjs <messy|example|saved|pages|large|holdup|branches> [screenshot folder]
    Needs `npm run build` first. Set CHROME to the browser's path if it isn't found. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -10,7 +10,7 @@ import puppeteer from "puppeteer-core";
 
 const [name, shots] = process.argv.slice(2);
 const chrome = process.env.CHROME ?? ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
-const port = { messy: 4301, example: 4302, saved: 4303, pages: 4304, large: 4305, holdup: 4306 }[name], url = `http://127.0.0.1:${port}`;
+const port = { messy: 4301, example: 4302, saved: 4303, pages: 4304, large: 4305, holdup: 4306, branches: 4307 }[name], url = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, PORT: String(port) } });
 await new Promise((ok) => server.stdout.once("data", ok));
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, protocolTimeout: 170_000 });
@@ -49,9 +49,9 @@ const journeys = {
     await click("Continue to tree"); await title("Add a family tree"); await shot("6-tree");
     await choose("Choose a tree file", file("t.nwk", "((Human,tarsier/1),((cow,shep),((rat,mouse),gorilla)),chicken);")); await title("Match the names"); await shot("7-names");
     await click("Approve all 2 suggested pairs"); await click("Remove from tree"); await title("Tree and sequences match"); await shot("8-matched");
-    await click("Continue to the test"); await title("Which sites show"); await shot("9-test");
+    await click("Continue to the test"); await title("What do you want to know"); await shot("9-test");
     await click("Run the test"); await page.waitForFunction(() => /Testing site pattern/.test(document.body.innerText), { timeout: 60_000 }); await shot("10-running");
-    await click("Cancel the test"); await title("Which sites show"); await click("Run the test");
+    await click("Cancel the test"); await title("What do you want to know"); await click("Run the test");
     await page.waitForFunction(() => location.pathname === "/analyze/results" || document.querySelector(".notice.stop"), { timeout: 160_000 });
     assert.equal(await page.evaluate(() => location.pathname), "/analyze/results", await text());
     const body = await text();
@@ -64,21 +64,21 @@ const journeys = {
     await page.goto(`${url}/analyze`); await title("Bring your sequences"); await click("Use the lysozyme example"); await title("Your sequences are in");
     await click("Check the sequences"); await title("worth a look"); await click("Continue to alignment"); await shot("0-align"); await click("Align 7 sequences"); await title("lined up"); assert.match(await text(), /No gaps were needed/); await shot("0-aligned");
     await click("Review the alignment"); await title("No doubtful regions"); await click("Continue to tree"); await title("Tree and sequences match"); await shot("1-tree");
-    await click("Continue to the test"); await title("Which sites show"); await shot("2-test"); await click("Run the test"); await title("No site shows", 165_000); await shot("3-results");
+    await click("Continue to the test"); await title("What do you want to know"); await shot("2-test"); await click("Run the test"); await title("No site shows", 165_000); await shot("3-results");
     const fresh = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("codontrail", 1); r.onsuccess = () => setTimeout(() => { const g = r.result.transaction("saved").objectStore("saved").get("current"); g.onsuccess = () => ok(g.result.doc.result.parsed.sites.map((s) => s.p)); }, 900); }));
     const saved = JSON.parse(read("public/example/meme.json")).MLE.content["0"].map((r) => r[6]);
     const worst = Math.max(...fresh.map((p, i) => Math.abs(p - saved[i]))); console.log("  largest p-value difference from the saved run:", worst.toFixed(5));
     assert.equal(fresh.length, 130); assert.ok(worst < 0.03);
-    await click("Back"); await title("Which sites"); await click("Back"); await title("Tree and sequences match"); await click("Build one from the alignment instead");
+    await click("Back"); await title("What do you want to know"); await click("Back"); await title("Tree and sequences match"); await click("Build one from the alignment instead");
     await page.waitForFunction(() => /FastTree 2.2.0/.test(document.body.innerText) || document.querySelector(".log details")); await title("Tree and sequences match"); await page.waitForSelector(".support"); await shot("4-fasttree");
     assert.equal(await page.$$eval(".support", (s) => s.filter((t) => Number(t.textContent) >= 0 && Number(t.textContent) <= 1).length), 4); assert.match(await text(), /substitutions per site/);
-    await click("Continue to the test"); await click("Run the test"); await page.waitForFunction(() => /site pattern [3-9] of/.test(document.body.innerText) || document.querySelector(".notice.stop"), { timeout: 60_000 }); assert.equal(await page.$(".notice.stop"), null); await click("Cancel the test"); await title("Which sites");
+    await click("Continue to the test"); await click("Run the test"); await page.waitForFunction(() => /site pattern [3-9] of/.test(document.body.innerText) || document.querySelector(".notice.stop"), { timeout: 60_000 }); assert.equal(await page.$(".notice.stop"), null); await click("Cancel the test"); await title("What do you want to know");
   },
   /* Opening files made elsewhere, refusing the wrong ones, report and download. */
   async saved() {
     const json = join(process.cwd(), "public/example/meme.json"), fasta = join(process.cwd(), "public/example/lysozyme.fasta");
-    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await click("Already have a MEME result");
-    await choose("Choose the MEME result", file("bad.json", "{}")); await click("Open without it"); await page.waitForFunction(() => /can't be opened/.test(document.body.innerText));
+    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await click("Already have a result");
+    await choose("Choose the result file", file("bad.json", "{}")); await click("Open without it"); await page.waitForFunction(() => /can't be opened/.test(document.body.innerText));
     await choose("Result: bad.json", json); await choose("Add the alignment and open", join(process.cwd(), "tests/fixtures/bglobin.fasta")); await page.waitForFunction(() => /doesn't fit the result/.test(document.body.innerText));
     await choose("Add the alignment and open", fasta); await title("No site shows"); await shot("1-results");
     await click("Table of all 130 sites"); await page.$eval(".plot svg", (e) => e.focus()); await page.keyboard.press("ArrowRight"); assert.match(await text(), /Site 18, p =/); await shot("2-table");
@@ -106,6 +106,27 @@ const journeys = {
     assert.match(entry("holds_up.csv"), /site,main_p_value,check_1_p_value,check_2_p_value,verdict/); assert.match(entry("check_1/tree.nwk"), /human/); assert.match(entry("check_2/alignment.fasta"), />human\n[ACGT\n]*---/); assert.match(entry("summary.txt"), /Does the result hold up\?/);
     await click("Printable report"); await page.waitForSelector(".report"); assert.match(await text(), /Does it hold up\?/);
   },
+  /* The branch test: choosing on the tree, two runs that both stay, and opening a result made elsewhere. */
+  async branches() {
+    await page.goto(`${url}/analyze`); await title("Bring your sequences"); await click("Use the lysozyme example"); for (const t of ["Check the sequences", "Continue to alignment", "Align 7 sequences", "Review the alignment", "Continue to tree", "Continue to the test"]) await click(t); await title("What do you want to know");
+    const radio = (t) => page.$$eval("label.option", (l, t) => l.find((x) => x.textContent.includes(t)).querySelector("input").click(), t), branch = (t) => page.waitForSelector(`.branch[aria-label^="${t}"]`), main = () => page.$eval(".step-foot .primary", (b) => b.disabled);
+    await radio("Which branches"); await branch("Cja_marmoset"); assert.equal(await main(), true); assert.match(await text(), /Choose at least one branch first/); await shot("1-choose");
+    const box = await (await branch("Branch to Cgu_Can_colobus, Pne_langur and Mmu_rhesus")).boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // a real click, not a scripted one
+    await page.waitForFunction(() => /1 branch chosen/.test(document.body.innerText)); await click("Add the 4 branches beyond it"); await page.waitForFunction(() => /5 branches chosen/.test(document.body.innerText)); await click("Clear the choice");
+    await (await branch("Branch to Cgu_Can_colobus and Pne_langur")).evaluate((e) => e.focus()); await page.keyboard.press("Space"); await page.waitForFunction(() => /1 branch chosen/.test(document.body.innerText)); await shot("2-chosen");
+    for (const path of ["/analyze/test"]) { const source = read("node_modules/axe-core/axe.min.js"); await page.evaluate(source); assert.deepEqual(await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }).then((r) => r.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 200)} ${v.nodes[0].failureSummary}`))), [], path); }
+    await click("Run the test"); await page.waitForFunction(() => /Choosing a model for each branch: \d+ of 11/.test(document.body.innerText), { timeout: 60_000 }); await shot("3-running"); await title("The tested branch shows no clear evidence", 150_000);
+    assert.match(await text(), /corrected p = 0\.188/); await shot("4-one"); await page.reload(); await title("The tested branch shows no clear evidence");
+    await click("Back"); await title("What do you want to know"); await radio("Which branches"); assert.match(await text(), /You have already seen a branch result/);
+    await radio("Every branch"); await click("Run the test"); await title("None of the 11 tested branches", 150_000); assert.match(await text(), /You ran this test 2 times/); await shot("5-all");
+    await click("Test the sites"); await title("What do you want to know"); await click("Open the saved result"); await title("No site shows"); await click("Branches"); await title("None of the 11"); await click("Methods text for a paper"); await page.waitForFunction(() => /In a further run, we used aBSREL/.test(document.body.innerText)); await shot("6-both");
+    const cdp = await page.createCDPSession(); await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir }); await click("Download everything"); await new Promise((r) => setTimeout(r, 1500));
+    const zip = unzipSync(readFileSync(join(dir, "Primate_lysozyme_example_codontrail.zip"))), entry = (n) => strFromU8(zip[n]);
+    assert.match(entry("branches_run_1/branches.csv"), /"Branch to Cgu_Can_colobus and Pne_langur",\w+,yes,0\.188/); assert.equal(entry("branches_run_2/branches.csv").match(/,yes,/g).length, 11); assert.match(entry("methods.txt"), /testing 1 chosen branch \(Branch to Cgu_Can_colobus and Pne_langur\)/); assert.match(entry("summary.txt"), /Branch test, run 2/);
+    await click("Printable report"); await page.waitForSelector(".report"); assert.match(await text(), /Branch test, run 1/); await shot("7-report"); await page.reload(); await page.waitForSelector(".report .branch");
+    await page.goto(`${url}/analyze`); await click("Start over"); await click("Delete it"); await title("Bring your sequences"); await click("Already have a result"); await choose("Choose the result file", file("absrel.json", entry("branches_run_2/absrel.json"))); await title("None of the 11 tested branches"); assert.match(await text(), /Branch to Hsa_Human and Hla_gibbon/); await shot("8-opened");
+    for (const w of [390, 768]) { await page.setViewport({ width: w, height: 800 }); await new Promise((r) => setTimeout(r, 300)); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, `too wide at ${w}`); if (w === 390) await shot("9-phone"); }
+  },
   /* 300 sequences of 432 codons: everything up to the test must stay usable. */
   async large() {
     const base = read("tests/fixtures/bglobin.fasta").split(">").slice(1).map((r) => r.trim().split("\n")[1]);
@@ -120,7 +141,7 @@ const journeys = {
     await time("scroll 60 frames", () => page.evaluate(async () => { const g = document.querySelector(".grid-box"); for (let i = 0; i < 60; i++) { g.scrollLeft += 150; g.scrollTop += 40; await new Promise(requestAnimationFrame); } }), 4); await shot("2-review");
     if (/to look at/.test(await page.$eval("h1", (e) => e.textContent))) await click(await page.$$eval("button", (b) => (b.some((x) => x.textContent === "Keep all") ? "Keep all" : "Keep")));
     await click("Continue to tree"); await title("Add a family tree"); await time("tree", async () => { await click("Build a tree"); await title("Tree and sequences match", 120_000); }, 120);
-    await click("Continue to the test"); await title("Which sites"); assert.match(await text(), /large analysis for a browser/); await shot("3-test");
+    await click("Continue to the test"); await title("What do you want to know"); assert.match(await text(), /large analysis for a browser/); await shot("3-test");
   },
   /* Home, guide and about at three widths, plus reduced motion. */
   async pages() {
@@ -136,7 +157,8 @@ const journeys = {
     await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]); await fits(1280, "/"); assert.ok(await page.$(".still-walk")); await shot("still");
     await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]); await fits(1280, "/"); await new Promise((r) => setTimeout(r, 3600)); await shot("dark", false); await fits(1280, "/guide"); await shot("guide-dark");
     await page.emulateMediaFeatures([]); await fits(1280, "/about"); await shot("about");
-    await page.goto(url); await click("See a finished example"); await title("14 sites show"); assert.match(await text(), /13 of 15 sites stay at or below p = 0.1 in both runs/); await shot("finished"); await fits(390, "/analyze/results"); await shot("phone-results"); await click("Printable report"); await page.waitForSelector(".report table"); await shot("finished-report");
+    await page.goto(url); await click("See a finished example"); await title("14 sites show"); assert.match(await text(), /13 of 15 sites stay at or below p = 0.1 in both runs/); await shot("finished");
+    await click("Branches"); await title("3 of 31 tested branches show evidence"); assert.match(await text(), /Branch to human and tarsier, corrected p = 0.0053/); assert.match(await text(), /Branch to hamster, rat and mouse/); await shot("finished-branches"); await fits(390, "/analyze/results"); await shot("phone-results"); await click("Printable report"); await page.waitForSelector(".report table"); await shot("finished-report");
   },
 };
 let failed = false;

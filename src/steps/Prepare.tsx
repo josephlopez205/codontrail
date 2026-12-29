@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { activeRows, openIssues, regionKey, resetAlignment, resetResult, undecided, withAlignment, working, type Doc } from "../core/analysis";
+import { activeRows, openIssues, regionKey, hasResult, noResult, resetAlignment, resetResult, undecided, withAlignment, working, type Doc } from "../core/analysis";
 import type { Fix, Issue } from "../core/checks";
 import { CODES, getCode } from "../core/codes";
 import { alignCodons, Cancelled } from "../core/engine";
 import { divergence, GAP, type Row } from "../core/align";
-import { exampleInput, fromFasta, fromResult, trimLog, type Example } from "../core/start";
+import { exampleInput, fromFasta, fromResult, isAbsrel, trimLog, type Example } from "../core/start";
 import { useStore } from "../core/store";
 import { parseNewick, tips } from "../core/tree";
 import { StepFoot, useRun } from "../pages/Analyze";
@@ -19,7 +19,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "This file cou
 const gapless = (rows: Row[]) => rows.every((r) => !r.codons.includes(GAP));
 
 const EXAMPLE_CARDS: [Example, string, string][] = [
-  ["globin", "Beta-globin", "17 vertebrates. The test finds several sites. A run takes minutes, but a saved result is included."],
+  ["globin", "Beta-globin", "17 vertebrates. The tests find several sites and three branches. A run takes minutes, but saved results are included."],
   ["lysozyme", "Lysozyme", "7 primates. The test finds no sites, which is a common outcome. A run takes about a minute."],
 ];
 export function ImportStep() {
@@ -32,12 +32,12 @@ export function ImportStep() {
   const file = (f: File) => attempt(async () => load(await read(f), f.name));
   const addTree = (f: File) => attempt(async () => {
     const tree = parseNewick(await read(f));
-    edit("import", `Added a tree with ${tips(tree).length} tips from ${f.name}.`, () => ({ tree, treeSource: "yours", decisions: {}, result: null }));
+    edit("import", `Added a tree with ${tips(tree).length} tips from ${f.name}.`, () => ({ tree, treeSource: "yours", decisions: {}, ...noResult }));
   });
   return <>
     <StepHead title={has ? "Your sequences are in" : "Bring your sequences"}>{has ? "Check that the list looks right, then continue." : "You need the coding DNA (CDS) of one gene, from at least 3 species. It doesn't have to be aligned."}</StepHead>
     {error && <Notice level="stop" live title="That didn't work"><p>{error}</p></Notice>}
-    {doc.result && !has && <Notice level="caution" title={`You have a result open: ${doc.title}`} actions={<button className="btn" onClick={() => go("/analyze/results")}>Go to the result</button>}><p>Importing sequences starts a new analysis and closes it.</p></Notice>}
+    {hasResult(doc) && !has && <Notice level="caution" title={`You have a result open: ${doc.title}`} actions={<button className="btn" onClick={() => go("/analyze/results")}>Go to the result</button>}><p>Importing sequences starts a new analysis and closes it.</p></Notice>}
     {!has && <div className={`drop ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) file(f); }}>
       <h2>Drop a FASTA file here</h2><p className="muted">Nothing is uploaded. The file is read by this page, on your computer.</p>
       <div className="row center"><FileButton className="btn primary" label="Choose a file" accept={FASTA} onFile={file} /><button className="btn" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>Paste sequences</button></div>
@@ -70,9 +70,9 @@ function OpenResult() {
   const { start } = useStore();
   const [json, setJson] = useState<{ text: string; name: string } | null>(null), [error, setError] = useState("");
   const open = (work: () => ReturnType<typeof fromResult>) => { try { const r = work(); start(r.doc, "file", r.log); go("/analyze/results"); } catch (e) { setError(message(e)); } };
-  return <Why title="Already have a MEME result from HyPhy?"><p>Open the <code>.json</code> file to explore it here. Add the alignment it was made from to see the codons behind each site.</p>
+  return <Why title="Already have a result from HyPhy?"><p>Open a MEME or aBSREL <code>.json</code> file to explore it here. For MEME, you can add the alignment it was made from to see the codons behind each site.</p>
     {error && <Notice level="stop" live title="That file can't be opened"><p>{error}</p></Notice>}
-    <div className="row"><FileButton label={json ? `Result: ${json.name}` : "Choose the MEME result"} accept=".json" onFile={async (f) => { setError(""); setJson({ text: await f.text(), name: f.name }); }} />
+    <div className="row"><FileButton label={json ? `Result: ${json.name}` : "Choose the result file"} accept=".json" onFile={async (f) => { setError(""); const t = await f.text(); if (isAbsrel(t)) { setJson(null); open(() => fromResult(t, f.name)); } else setJson({ text: t, name: f.name }); }} />
       {json && <><FileButton label="Add the alignment and open" accept={FASTA} onFile={async (f) => { const t = await f.text(); setError(""); open(() => fromResult(json.text, json.name, t)); }} /><button className="btn quiet" onClick={() => open(() => fromResult(json.text, json.name))}>Open without it</button></>}</div></Why>;
 }
 

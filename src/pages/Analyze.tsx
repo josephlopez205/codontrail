@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { reached, STEP_NAMES, STEPS, type Step } from "../core/analysis";
+import { hasResult, reached, STEP_NAMES, STEPS, type Step } from "../core/analysis";
 import { exportZip } from "../core/exports";
 import { useStore } from "../core/store";
 import { go, Link, usePath, useTitle } from "../router";
@@ -14,7 +14,7 @@ export function Analyze() {
   useTitle(`${STEP_NAMES[step]} | CodonTrail`);
   if (!ready) return <main className="page" aria-busy="true" />;
   const Page = { import: ImportStep, check: CheckStep, align: AlignStep, review: ReviewStep, tree: TreeStep, test: TestStep, results: ResultsStep }[step];
-  const opened = !!doc.result && !doc.seqs.length;
+  const opened = hasResult(doc) && !doc.seqs.length;
   return <>
     <nav aria-label="Steps"><ol className="trail">{STEPS.map((s, i) => {
       const state = i === index ? "here" : i < max || (i === max && i < index) ? "done" : "", can = i <= max && !(opened && i > 0 && i < 6);

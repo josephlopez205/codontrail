@@ -114,7 +114,7 @@ th { text-align: left; font-weight: 600; color: var(--ink-muted); padding: 8px 1
 th.num { text-align: right; }
 td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
 th button, .link { font: inherit; color: inherit; background: none; border: 0; padding: 8px 0; min-height: 36px; min-width: 36px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-align: inherit; }
-tr.on td { background: var(--blaze); color: var(--on-blaze); }
+tr.on td { background: var(--blaze); color: var(--on-blaze); } tr.on .muted { color: inherit; }
 .scroll { overflow: auto; } .scroll.tall { max-height: 340px; } .scroll.tall th { position: sticky; top: 0; }
 .tag { display: inline-block; font: 600 14px/20px var(--font-text); padding: 2px 8px; border-radius: var(--radius-sm); background: var(--sunken); color: var(--ink); }
 .tag.ok { background: var(--forest-soft); } .tag.caution { background: var(--caution-soft); } .tag.stop { background: var(--stop-soft); }
@@ -124,7 +124,7 @@ tr.on td { background: var(--blaze); color: var(--on-blaze); }
 .grid-box { overflow: auto; position: relative; cursor: pointer; }
 .grid-box canvas { position: sticky; top: 0; left: 0; display: block; }
 .overview { height: 34px; cursor: ew-resize; touch-action: none; }
-.segmented { display: inline-flex; border: 2px solid var(--control); border-radius: var(--radius-md); overflow: hidden; }
+.segmented { display: inline-flex; justify-self: start; border: 2px solid var(--control); border-radius: var(--radius-md); overflow: hidden; }
 .segmented button { font: 600 15px/20px var(--font-text); min-height: 40px; padding: 0 14px; border: 0; background: var(--sheet); color: var(--ink); cursor: pointer; }
 .segmented button[aria-pressed="true"] { background: var(--forest); color: var(--on-forest); }
 .segmented button:focus-visible { outline-offset: -4px; outline-color: var(--blaze); }
@@ -140,6 +140,15 @@ tr.on td { background: var(--blaze); color: var(--on-blaze); }
 .site-card { padding: 12px 16px; background: var(--forest-soft); border-radius: var(--radius-md); max-width: none; width: 100%; }
 .tree-box { overflow: auto; max-height: 520px; } .tree-box svg { width: 100%; max-width: 900px; font: 500 14px var(--font-mono); } .tree-box path { fill: none; stroke: var(--forest); stroke-width: 2; stroke-linecap: square; } .tree-box text { fill: var(--ink); }
 .tree-box .support { font-size: 12px; fill: var(--ink-muted); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; } .tree-box .scale { stroke: var(--ink-muted); } .tree-box .scale-text { font: 400 13px var(--font-text); fill: var(--ink-muted); }
+.tree-box.pick { max-height: 640px; } .tree-box .joins { stroke: var(--plot-rest); }
+.tree-box .branch rect { fill: transparent; } .branch[tabindex] { cursor: pointer; } .branch[tabindex]:hover rect { fill: var(--sunken); }
+.tree-box .branch.here rect { fill: var(--blaze); } .tree-box .branch.here + text { fill: var(--on-blaze); }
+.branch:focus-visible { outline: none; } .branch:focus-visible rect { stroke: var(--focus); stroke-width: 3; }
+.tree-box .branch path, svg.branch path { fill: none; stroke: var(--plot-rest); stroke-width: 2; }
+.tree-box .branch.on path, svg.branch.on path { stroke: var(--forest); stroke-width: 4; } .tree-box .branch.hit path, svg.branch.hit path { stroke: var(--forest); stroke-width: 9; }
+.branch-key { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); font-size: 14px; color: var(--ink-muted); } .branch-key li { display: flex; align-items: center; gap: 8px; }
+.questions { border: 0; padding: 0; margin: 0; width: 100%; } .questions .option { background: var(--sheet); }
+.methods mark { background: var(--caution-soft); color: var(--ink); padding: 0 2px; border-radius: var(--radius-sm); }
 
 .page { max-width: 832px; display: grid; gap: var(--space-4); justify-items: start; padding-block: var(--space-8); grid-template-columns: minmax(0, 1fr); }
 .page.guide h1 { font-size: 44px; line-height: 46px; } .lead { font-size: 19px; line-height: 29px; }

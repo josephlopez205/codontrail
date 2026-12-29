@@ -1,25 +1,26 @@
 import { useMemo, useState } from "react";
 import { activeRows, size, treeState } from "../core/analysis";
-import { buildTree, Cancelled } from "../core/engine";
+import { buildTree, Cancelled, runMeme } from "../core/engine";
 import { holdRows, holdSummary, maskPlans, sameBranching, VERDICT, type Check, type Plan } from "../core/holdup";
+import { parseMeme } from "../core/meme";
 import { useStore } from "../core/store";
 import { matchNames, parseNewick, prune, tips, toNewick } from "../core/tree";
 import { useRun } from "../pages/Analyze";
 import { FileButton, Notice, plural } from "../ui/bits";
 import { formatP } from "../ui/SitePlot";
-import { duration, estimate, isLarge, message, roughTime, useMeme } from "./useMeme";
+import { duration, estimate, isLarge, message, roughTime, useTest } from "./useTest";
 
 const TREE = ".nwk,.newick,.tree,.tre,.treefile,.nex,.txt";
 
 /** Runs the same test again with one choice changed. Every run is kept, so none can be hidden. */
 export function HoldUp({ onSelect }: { onSelect: (site: number) => void }) {
-  const { doc, edit } = useStore(), meme = useMeme(), tree = useRun(), [same, setSame] = useState("");
+  const { doc, edit } = useStore(), meme = useTest(), tree = useRun(), [same, setSame] = useState("");
   const rows = activeRows(doc), main = useMemo(() => treeState(doc).newick, [doc]), checks = doc.result?.checks ?? [], s = useMemo(() => size(doc), [doc]);
   if (!doc.seqs.length || !main) return <section className="panel"><h2>Does this result hold up?</h2><p>This compares runs made with a different alignment or tree. It needs the sequences and tree, so it works for analyses done in CodonTrail, not for an opened result file.</p></section>;
 
   const go = async (plan: Plan) => {
     setSame("");
-    const r = await meme.start(rows, plan.masked, plan.newick); if (!r) return;
+    const r = await meme.start((on) => runMeme(rows, new Set(plan.masked), plan.newick, doc.codeId, doc.threshold, on), parseMeme); if (!r) return;
     const check: Check = { ...plan, ...r };
     edit("results", `Ran the test again to see if the result holds up: ${plan.label}. It took ${duration(r.seconds)}.`, (d) => (d.result ? { result: { ...d.result, checks: [...(d.result.checks ?? []), check] } } : {}));
   };

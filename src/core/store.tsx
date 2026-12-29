@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { EMPTY, type Doc, type Step } from "./analysis";
+import { EMPTY, hasResult, type Doc, type Step } from "./analysis";
 
 export interface LogEntry { time: string; step: string; text: string }
 interface State { doc: Doc; past: Doc[]; log: LogEntry[] }
@@ -46,7 +46,7 @@ export const useStore = (): Store => useContext(Context)!;
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [s, send] = useReducer(reduce, blank);
   const [ready, setReady] = useState(false), [saveFailed, setSaveFailed] = useState(false);
-  const live = useRef(false), savedResult = useRef<Doc["result"]>(null);
+  const live = useRef(false), savedResult = useRef<[Doc["result"], Doc["branchRuns"]]>([null, EMPTY.branchRuns]);
   useEffect(() => {
     let current = true;
     saved("readonly", (o) => o.get("current")).then((v) => { if (current && v?.version === 1 && !live.current) send({ type: "load", state: { doc: { ...EMPTY, ...v.doc, example: v.doc.example === true ? "lysozyme" : v.doc.example ?? false }, past: [], log: v.log } }); })
@@ -54,10 +54,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => { current = false; };
   }, []);
   useEffect(() => {
-    if (!ready || (!s.doc.seqs.length && !s.doc.result)) return;
+    if (!ready || (!s.doc.seqs.length && !hasResult(s.doc))) return;
     const save = () => { saved("readwrite", (o) => o.put({ version: 1, doc: s.doc, log: s.log }, "current")).then(() => setSaveFailed(false), () => setSaveFailed(true)); };
     // A result can take hours to make, so it is saved at once. Small edits wait briefly.
-    if (s.doc.result !== savedResult.current) { savedResult.current = s.doc.result; save(); return; }
+    if (s.doc.result !== savedResult.current[0] || s.doc.branchRuns !== savedResult.current[1]) { savedResult.current = [s.doc.result, s.doc.branchRuns]; save(); return; }
     const t = setTimeout(save, 200);
     return () => clearTimeout(t);
   }, [s, ready]);

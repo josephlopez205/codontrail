@@ -1,6 +1,6 @@
 # CodonTrail
 
-A browser app that guides biologists who don't code from raw coding sequences to a selection test (MEME, run by HyPhy). All analysis happens in the visitor's browser. The server only hands out files.
+A browser app that guides biologists who don't code from raw coding sequences to selection tests run by HyPhy: MEME for sites and aBSREL for branches. All analysis happens in the visitor's browser. The server only hands out files.
 
 CodonTrail is free to use. The source code is not open source, and all rights are reserved.
 
@@ -16,7 +16,7 @@ npm run build    # type check, build and compress into dist/
 npm start        # serve dist/ (set PORT if port 80 is taken)
 ```
 
-After a build, `node tests/e2e/run.mjs <journey>` drives the app in Chrome. Journeys: `messy`, `example`, `saved`, `pages`, `large`, `holdup`. They use separate ports, so they can run at the same time.
+After a build, `node tests/e2e/run.mjs <journey>` drives the app in Chrome. Journeys: `messy`, `example`, `saved`, `pages`, `large`, `holdup`, `branches`. They use separate ports, so they can run at the same time.
 
 ## Deploy to Vercel
 
@@ -33,7 +33,7 @@ Vercel limits unstreamed responses to 4.5 MB. `hyphy.data` is slightly larger, s
 | `src/pages/` | Home, guide, about, printable report |
 | `src/ui/` | Alignment view, site plot, tree view, notices |
 | `public/tools/` | HyPhy, Kalign and FastTree as WebAssembly, with their licenses |
-| `public/example/` | Lysozyme and beta-globin examples with saved MEME results. `globin-species-tree.json` is a second run that uses the accepted species tree |
+| `public/example/` | Lysozyme and beta-globin examples with saved MEME results. `globin-species-tree.json` is a second run that uses the accepted species tree. `globin-absrel.json` is a saved test of every branch |
 | `design-system/` | Approved design rules and tokens (`src/styles/tokens.css` holds the same values) |
 
 ## Bundled programs
@@ -60,3 +60,13 @@ MEME in the browser (HyPhy 2.5.57) was compared with native HyPhy 2.5.59 on Linu
 The beta-globin sites also agree at p ≤ 0.05 and p ≤ 0.01. Individual p-values far from the threshold differ by up to 0.074.
 
 The beta-globin example also includes a second run on the accepted species tree, which groups bushbaby with the primates. Of 15 sites that reach p ≤ 0.1 in either run, 13 do so in both. Site 74 appears only with the species tree (0.337 to 0.054). Site 116 crosses the threshold (0.092 to 0.1004). FastTree gives the same branching order as the example's tree, so it was not run.
+
+aBSREL was compared the same way. HyPhy 2.5.57 carries aBSREL 2.3, and native 2.5.59 carries aBSREL 2.5.
+
+| Data | Branches at corrected p ≤ 0.05, browser | Native |
+|---|---|---|
+| Primate lysozyme, all 11 branches | None | None |
+| Primate lysozyme, leaf-monkey ancestor only | None (p = 0.188) | None (p = 0.188) |
+| Beta-globin, all 31 branches | 3 | The same 3 |
+
+No branch's p-value differs by more than 0.0024. Testing all beta-globin branches took 17 minutes in Chrome on a busy four-core laptop.
