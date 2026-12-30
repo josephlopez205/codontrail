@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { EMPTY, hasResult, type Doc, type Step } from "./analysis";
 
 export interface LogEntry { time: string; step: string; text: string }
@@ -46,18 +46,19 @@ export const useStore = (): Store => useContext(Context)!;
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [s, send] = useReducer(reduce, blank);
   const [ready, setReady] = useState(false), [saveFailed, setSaveFailed] = useState(false);
-  const live = useRef(false), savedResult = useRef<unknown[]>([null, EMPTY.branchRuns, null, EMPTY.seqs]);
+  const live = useRef(false), savedResult = useRef<unknown[]>([null, null, EMPTY.branchRuns, null, EMPTY.seqs]);
   useEffect(() => {
     let current = true;
     saved("readonly", (o) => o.get("current")).then((v) => { if (current && v?.version === 1 && !live.current) send({ type: "load", state: { doc: { ...EMPTY, ...v.doc, example: v.doc.example === true ? "lysozyme" : v.doc.example ?? false }, past: [], log: v.log } }); })
       .catch(() => {}).finally(() => { if (current) setReady(true); });
     return () => { current = false; };
   }, []);
-  useEffect(() => {
+  // A layout effect runs before the change is drawn, so whatever the user can see is already being saved.
+  useLayoutEffect(() => {
     if (!ready || (!s.doc.seqs.length && !hasResult(s.doc))) return;
     const save = () => { saved("readwrite", (o) => o.put({ version: 1, doc: s.doc, log: s.log }, "current")).then(() => setSaveFailed(false), () => setSaveFailed(true)); };
     // Imported sequences and results, which can take hours to make, are saved at once. Small edits wait briefly.
-    const now = [s.doc.result, s.doc.branchRuns, s.doc.recombination, s.doc.seqs];
+    const now = [s.doc.result, s.doc.gene, s.doc.branchRuns, s.doc.recombination, s.doc.seqs];
     if (now.some((v, i) => v !== savedResult.current[i])) { savedResult.current = now; save(); return; }
     const t = setTimeout(save, 200);
     return () => clearTimeout(t);

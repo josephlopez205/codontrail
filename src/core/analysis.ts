@@ -2,6 +2,7 @@ import { doubtful, GAP, type Region, type Row } from "./align";
 import { check, trimFinalStops, type Issue } from "./checks";
 import type { Seq } from "./fasta";
 import { nameBranches, type BranchRun } from "./branches";
+import type { GeneRun } from "./gene";
 import type { Check } from "./holdup";
 import type { MemeResult } from "./meme";
 import type { Recombination } from "./recombination";
@@ -21,16 +22,18 @@ export interface Doc {
   threshold: number; result: { json: string; parsed: MemeResult; settings: Settings; checks?: Check[] } | null;
   /** Every aBSREL run, oldest first. None is ever replaced, so a result can't be picked and the rest hidden. */
   branchRuns: BranchRun[];
+  /** The whole-gene test (BUSTED). */
+  gene: GeneRun | null;
   /** The recombination check. It depends on the alignment and masking, but not on the tree. */
   recombination: Recombination | null;
 }
 export const EMPTY: Doc = {
   title: "", example: false, codeId: 1, seqs: [], excluded: [], accepted: [], rows: null, dropped: [], regions: [], decided: [], masked: [],
-  tree: null, treeSource: null, decisions: {}, threshold: 0.1, result: null, branchRuns: [], recombination: null,
+  tree: null, treeSource: null, decisions: {}, threshold: 0.1, result: null, gene: null, branchRuns: [], recombination: null,
 };
 
-export const noResult: Pick<Doc, "result" | "branchRuns"> = { result: null, branchRuns: [] };
-export const hasResult = (d: Doc) => !!d.result || d.branchRuns.length > 0;
+export const noResult: Pick<Doc, "result" | "gene" | "branchRuns"> = { result: null, gene: null, branchRuns: [] };
+export const hasResult = (d: Doc) => !!d.result || !!d.gene || d.branchRuns.length > 0;
 const noTree = { ...noResult };
 /** What must be cleared when an earlier step changes. An uploaded tree survives; a built one does not. */
 export const resetAlignment = (d: Doc): Partial<Doc> => ({

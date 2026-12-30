@@ -1,6 +1,6 @@
 # CodonTrail
 
-A browser app that guides biologists who don't code from raw coding sequences to selection tests run by HyPhy: MEME for sites and aBSREL for branches, with GARD as a recombination check. All analysis happens in the visitor's browser. The server only hands out files.
+A browser app that guides biologists who don't code from raw coding sequences to selection tests run by HyPhy: BUSTED for the whole gene, MEME for sites and aBSREL for branches, with GARD as a recombination check. All analysis happens in the visitor's browser. The server only hands out files.
 
 CodonTrail is free to use. The source code is not open source, and all rights are reserved.
 
@@ -16,7 +16,7 @@ npm run build    # type check, build and compress into dist/
 npm start        # serve dist/ (set PORT if port 80 is taken)
 ```
 
-After a build, `node tests/e2e/run.mjs <journey>` drives the app in Chrome. Journeys: `messy`, `example`, `saved`, `pages`, `large`, `holdup`, `branches`, `recombination`, `genbank`. They use separate ports, so they can run at the same time, but more than two at once can time out on a small computer.
+After a build, `node tests/e2e/run.mjs <journey>` drives the app in Chrome. Journeys: `messy`, `example`, `saved`, `pages`, `large`, `holdup`, `branches`, `recombination`, `genbank`, `gene`. They use separate ports, so they can run at the same time, but more than two at once can time out on a small computer.
 
 ## Deploy to Vercel
 
@@ -34,7 +34,7 @@ Vercel limits unstreamed responses to 4.5 MB. `hyphy.data` is slightly larger, s
 | `src/ui/` | Alignment view, site plot, tree view, notices |
 | `public/tools/` | HyPhy, Kalign and FastTree as WebAssembly, with their licenses |
 | `tests/fixtures/*.gb` | Real NCBI records with references and comments removed: seven lysozyme mRNAs and three mitochondrial genomes |
-| `public/example/` | Lysozyme and beta-globin examples with saved MEME results. `globin-species-tree.json` is a second run that uses the accepted species tree. `globin-absrel.json` is a saved test of every branch, `globin-absrel-species-tree.json` the same on the species tree, and `globin-gard.json` the recombination check |
+| `public/example/` | Lysozyme and beta-globin examples with saved MEME results. `globin-species-tree.json` is a second run that uses the accepted species tree. `globin-absrel.json` is a saved test of every branch, `globin-absrel-species-tree.json` the same on the species tree, `globin-gard.json` the recombination check, and the `busted` files the whole-gene test |
 | `design-system/` | Approved design rules and tokens (`src/styles/tokens.css` holds the same values) |
 
 ## Bundled programs
@@ -79,6 +79,21 @@ aBSREL was compared the same way. HyPhy 2.5.57 carries aBSREL 2.3, and native 2.
 No branch's p-value differs by more than 0.0024. Testing all beta-globin branches took 17 minutes in Chrome on a busy four-core laptop.
 
 On the accepted species tree, two of those three beta-globin branches stay (hamster, rat and mouse: 0.0077 to 0.046; sheep: 0.044 to 0.035). The human and tarsier branch does not (0.0053 to 0.059). That second run was not compared with native HyPhy.
+
+### Whole-gene test
+
+BUSTED 4.5 runs on all branches with synonymous rate variation (`--srv Yes`), HyPhy's default. HyPhy leaves the `info` field of its BUSTED file empty in this version, so `isBusted` recognizes the file by its citation.
+
+| Data | p in the browser | Time in Chrome |
+|---|---|---|
+| Primate lysozyme | 0.5 (no group with dN/dS above 1) | 161 s |
+| Beta-globin | 0.00001 | 50 min |
+| Beta-globin on the accepted species tree | 0.0001 | 47 min |
+| `tests/fixtures/recombinant.fasta`, run twice | 0.49884 and 0.49892 | 2 min |
+
+Time is hard to predict. A 50-codon test took 40 s on the right tree and 9 minutes on a wrong one, so the app gives a range and says it can take longer.
+
+BUSTED starts from random points, so repeated runs can differ slightly. These results were **not** compared with native HyPhy.
 
 ### Recombination check
 

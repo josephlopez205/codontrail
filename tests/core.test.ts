@@ -8,6 +8,7 @@ import { parseFasta, prepare, safeName, type Seq } from "../src/core/fasta";
 import { compareProtein, geneList, longest, parseGenBank, parseLocation, pick, reverseComplement, suggest } from "../src/core/genbank";
 import { methods } from "../src/core/methods";
 import { fromGenBank, readSequences } from "../src/core/start";
+import { geneCsv, geneFindings, geneHold, geneProgress, isBusted, parseBusted, type GeneRun } from "../src/core/gene";
 import { formatP } from "../src/ui/SitePlot";
 import { compare, sameBranching } from "../src/core/holdup";
 import { parseSections } from "../src/core/engine";
@@ -312,5 +313,33 @@ describe("GenBank files", () => {
     const r = parseGenBank(read("lysozyme-mrna")), { doc } = fromGenBank(pick(r, suggest(r, null)), "LYZ"), meme = readFileSync("public/example/meme.json", "utf8");
     const d = { ...doc, rows: doc.seqs.map((s) => ({ id: s.id, name: s.name, codons: [] })), result: { json: meme, parsed: parseMeme(meme), settings: { sequences: 7, codons: 148, masked: 0, tree: "", code: "", seconds: 1, date: "", origin: "run" as const } } };
     expect(methods(d)!.text).toMatch(/from 7 species \(GenBank accession numbers NM_000239\.3, .*NM_001300876\.1\)/); expect(methods(d)!.text).toMatch(/the records call it LYZ, Lyz2, Lyc2/);
+  });
+});
+
+describe("whole-gene test", () => {
+  const lys = readFileSync("public/example/busted.json", "utf8"), settings = { sequences: 7, codons: 130, masked: 0, tree: "", code: "", seconds: 1, date: "", origin: "run" as const };
+  const fake = (p: number, info: string | null = null) => JSON.stringify({ analysis: { info, citation: info ? "" : "*Gene-wide identification of episodic selection*, Mol Biol Evol.", version: "4.5" }, input: { "number of sequences": 5, "number of sites": 90 }, runtime: "2.5.57", "test results": { LRT: 6, "p-value": p }, fits: { "Unconstrained model": { "Rate Distributions": { Test: { 0: { omega: 7, proportion: 0.02 }, 1: { omega: 0, proportion: 0.9 }, 2: { omega: 1, proportion: 0.08 } } } } } });
+  const check = (p: number): NonNullable<GeneRun["checks"]>[number] => ({ kind: "tree", label: "Species tree", masked: [], newick: "", json: "", parsed: parseBusted(fake(p)), seconds: 1 });
+  it("reads real results, with or without the test's own description", () => {
+    expect(parseBusted(lys)).toMatchObject({ p: 0.5, sequences: 7, codons: 130, method: "BUSTED 4.5", hyphy: "2.5.57" });
+    expect(parseBusted(fake(0.01)).classes.map((c) => c.omega)).toEqual([0, 1, 7]); expect(parseBusted(fake(0.01, "BUSTED (branch-site...")).p).toBe(0.01);
+    for (const other of ["meme.json", "globin-absrel.json", "globin-gard.json"]) expect(isBusted(readFileSync(`public/example/${other}`, "utf8"))).toBe(false);
+    expect(() => parseBusted("{}")).toThrow(/different test/); expect(() => parseBusted("{")).toThrow(/complete/);
+  });
+  it("uses p = 0.05 as the cut-off and says when runs disagree", () => {
+    expect(geneFindings(parseBusted(fake(0.05)))).toMatch(/shows evidence/); expect(geneFindings(parseBusted(fake(0.0501)))).toMatch(/No clear/);
+    const run: GeneRun = { json: "", parsed: parseBusted(fake(0.01)), settings };
+    expect(geneHold(run)).toBeNull(); expect(geneHold({ ...run, checks: [check(0.02)] })).toMatchObject({ holds: true, text: expect.stringMatching(/both runs/) });
+    expect(geneHold({ ...run, checks: [check(0.02), check(0.3)] })).toMatchObject({ holds: false, text: expect.stringMatching(/2 of 3 runs/) });
+    expect(geneCsv({ ...run, checks: [check(0.3)] }).trim().split("\n")).toHaveLength(3);
+  });
+  it("follows HyPhy's five steps", () => {
+    expect(geneProgress("### Performing the constrained (dN/dS > 1 not allowed) model fit")).toEqual({ phase: "Fitting a model without selection, step", done: 5, total: 5 });
+    expect(geneProgress("### Performing the full (dN/dS > 1 allowed) branch-site model fit")!.done).toBe(4); expect(geneProgress("* Log(L) = -1")).toBeNull();
+  });
+  it("is part of the methods text", () => {
+    const r = parseGenBank(readFileSync("tests/fixtures/lysozyme-mrna.gb", "utf8")), { doc } = fromGenBank(pick(r, suggest(r, null)), "LYZ");
+    const m = methods({ ...doc, rows: doc.seqs.map((x) => ({ id: x.id, name: x.name, codons: [] })), gene: { json: lys, parsed: parseBusted(lys), settings } })!;
+    expect(m.text).toMatch(/BUSTED 4\.5 on all branches in HyPhy 2\.5\.57.*\(p = 0\.5000\)/); expect(m.text).not.toMatch(/MEME/); expect(m.refs.join()).toMatch(/Gene-wide.*Synonymous site-to-site/);
   });
 });

@@ -25,6 +25,12 @@ const PARTS: [string, string, React.ReactNode][] = [
       <div><dt>No sites above the line</dt><dd>No clear evidence in this dataset. Selection may still have happened. The lysozyme example is like this: earlier studies found signals on particular branches, which is a different question from the one MEME asks about sites. The beta-globin example shows what a result with sites looks like.</dd></div>
       <div><dt>p-value</dt><dd>How surprising the data would be without episodic selection at that site. Many sites are tested, so a few low values are expected by chance.</dd></div>
       <div><dt>α and β+</dt><dd>The rate of silent changes, and the highest rate of protein-altering changes. Single-site values are rough, and very large ones only mean “much higher”.</dd></div></dl></>],
+  ["gene", "Testing the whole gene", <>
+    <p>This test asks the broadest question: did at least one site change unusually fast on at least one branch? It gives one answer for the gene, so there is no correction for many tests. It doesn't say where the signal is.</p>
+    <dl className="terms"><div><dt>Evidence of selection</dt><dd>A model that allows selection fits clearly better (p ≤ 0.05). Use the site and branch tests to look for where it happened.</dd></div>
+      <div><dt>No clear evidence</dt><dd>Selection may still have happened. If it touched only one or two sites, the site test can find it while this one doesn't.</dd></div>
+      <div><dt>The bars</dt><dd>Estimated groups of sites and branches, from slow to fast. A small fast group is common, even when the test finds nothing. Only the p-value says whether it can be trusted.</dd></div>
+      <div><dt>Which test comes first?</dt><dd>Choose from your question, before you see any result. If you run several tests, report them all.</dd></div></dl></>],
   ["branches", "Testing branches", <>
     <p>The branch test asks a different question: did some species, or one of their ancestors, change the protein unusually fast? You can mark the branches that fit your question, or test all of them.</p>
     <dl className="terms"><div><dt>What is a branch?</dt><dd>A line in the tree. It stands for the changes between two splits, or on the way to one species. “Branch to cow and sheep” is the shared history of cow and sheep, before they separated. The beta-globin example shows three branches with evidence of selection.</dd></div>
@@ -33,7 +39,7 @@ const PARTS: [string, string, React.ReactNode][] = [
       <div><dt>Corrected p</dt><dd>Testing many branches produces more chance findings, so p-values are corrected (Holm-Bonferroni). Testing 3 branches instead of 30 makes a real signal easier to find.</dd></div>
       <div><dt>Highest dN/dS</dt><dd>The rate of protein-altering changes compared with silent ones, for the fastest group of sites on that branch. Values above 1 are only a hint. Short branches often show “&gt;1000” because they have almost no silent changes.</dd></div></dl></>],
   ["recombination", "Recombination", <>
-    <p>Recombination joins pieces of DNA with different histories. One tree then no longer fits the whole gene, and both tests can report false signals. It matters most for viruses, bacteria and immune genes. The Test step can check for it with GARD, which compares trees along the gene.</p>
+    <p>Recombination joins pieces of DNA with different histories. One tree then no longer fits the whole gene, and every test here can report false signals. It matters most for viruses, bacteria and immune genes. The Test step can check for it with GARD, which compares trees along the gene.</p>
     <dl className="terms"><div><dt>No sign was found</dt><dd>One tree fits the gene well. Short or very similar sequences can still hide recombination.</dd></div>
       <div><dt>No clear sign was found</dt><dd>The gene falls into sections, but the same tree fits them all. Usually one part simply changes faster than another.</dd></div>
       <div><dt>Different histories</dt><dd>Sections have clearly different trees. Look at the alignment around the place named first, because a misalignment looks the same. Then, on the Results step, test each section with its own tree and see which sites stay.</dd></div></dl></>],
@@ -49,7 +55,7 @@ const PARTS: [string, string, React.ReactNode][] = [
   ["methods", "Writing it up", <>
     <p>The Results step drafts a methods paragraph from what you did, with program versions and references. Fill in the parts in [brackets] and check the rest. It leaves nothing out on purpose, so extra runs and masked sites are mentioned.</p></>],
   ["large", "Large datasets", <>
-    <p>The alignment view handles hundreds of sequences. The test is the slow part: its time grows with the number of sequences and of different sites. It can run for hours in a browser.</p>
+    <p>The alignment view handles hundreds of sequences. The tests are the slow part. Their time grows with the number of sequences and of different sites, and can reach hours. The whole-gene test is the slowest: with 17 beta-globin sequences it took 50 minutes on a laptop.</p>
     <p>The Test step offers a download with everything HyPhy needs and the exact command. When that run finishes, open the <code>.json</code> file from the Import step to explore it here.</p></>],
 ];
 export function Guide() {

@@ -5,7 +5,7 @@ import { CODES, getCode } from "../core/codes";
 import { alignCodons, Cancelled } from "../core/engine";
 import { divergence, GAP, type Row } from "../core/align";
 import type { GbRecord } from "../core/genbank";
-import { exampleInput, fromRecords, fromResult, isAbsrel, readSequences, trimLog, type Example } from "../core/start";
+import { exampleInput, fromRecords, fromResult, standsAlone, readSequences, trimLog, type Example } from "../core/start";
 import { useStore } from "../core/store";
 import { parseNewick, tips } from "../core/tree";
 import { StepFoot, useRun } from "../pages/Analyze";
@@ -21,7 +21,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "This file cou
 const gapless = (rows: Row[]) => rows.every((r) => !r.codons.includes(GAP));
 
 const EXAMPLE_CARDS: [Example, string, string][] = [
-  ["globin", "Beta-globin", "17 vertebrates. The tests find several sites and three branches. A run takes minutes, but saved results are included."],
+  ["globin", "Beta-globin", "17 vertebrates. All three tests find evidence of selection. They take from minutes to an hour, but saved results are included."],
   ["lysozyme", "Lysozyme", "7 primates. The test finds no sites, which is a common outcome. A run takes about a minute."],
 ];
 export function ImportStep() {
@@ -80,9 +80,9 @@ function OpenResult() {
   const { start } = useStore();
   const [json, setJson] = useState<{ text: string; name: string } | null>(null), [error, setError] = useState("");
   const open = (work: () => ReturnType<typeof fromResult>) => { try { const r = work(); start(r.doc, "file", r.log); go("/analyze/results"); } catch (e) { setError(message(e)); } };
-  return <Why title="Already have a result from HyPhy?"><p>Open a MEME or aBSREL <code>.json</code> file to explore it here. For MEME, you can add the alignment it was made from to see the codons behind each site.</p>
+  return <Why title="Already have a result from HyPhy?"><p>Open a MEME, BUSTED or aBSREL <code>.json</code> file to explore it here. For MEME, you can add the alignment it was made from to see the codons behind each site.</p>
     {error && <Notice level="stop" live title="That file can't be opened"><p>{error}</p></Notice>}
-    <div className="row"><FileButton label={json ? `Result: ${json.name}` : "Choose the result file"} accept=".json" onFile={async (f) => { setError(""); const t = await f.text(); if (isAbsrel(t)) { setJson(null); open(() => fromResult(t, f.name)); } else setJson({ text: t, name: f.name }); }} />
+    <div className="row"><FileButton label={json ? `Result: ${json.name}` : "Choose the result file"} accept=".json" onFile={async (f) => { setError(""); const t = await f.text(); if (standsAlone(t)) { setJson(null); open(() => fromResult(t, f.name)); } else setJson({ text: t, name: f.name }); }} />
       {json && <><FileButton label="Add the alignment and open" accept={FASTA} onFile={async (f) => { const t = await f.text(); setError(""); open(() => fromResult(json.text, json.name, t)); }} /><button className="btn quiet" onClick={() => open(() => fromResult(json.text, json.name))}>Open without it</button></>}</div></Why>;
 }
 

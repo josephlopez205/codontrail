@@ -1,7 +1,8 @@
 import { strToU8, zipSync } from "fflate";
-import { activeRows, branchTree, namedNewick, type Doc } from "./analysis";
+import { activeRows, branchTree, hasResult, namedNewick, type Doc } from "./analysis";
 import { recombinationText } from "./recombination";
 import { BRANCH_VERDICT, branchCaveats, branchCsv, branchFindings, branchHold, branchHoldCsv, branchHoldSummary, branchNewick, hitsOf, runNames, testedOf, type BranchRun } from "./branches";
+import { geneCaveats, geneCsv, geneFindings, geneHold } from "./gene";
 import { methodsFile } from "./methods";
 import { holdCsv, holdRows, holdSummary, VERDICT } from "./holdup";
 import { parseNewick, toNewick } from "./tree";
@@ -51,21 +52,25 @@ function summary(d: Doc, log: LogEntry[]): string {
     if (r.checks?.length) out.push("", "Does the result hold up?", holdSummary(d), ...r.checks.map((c, i) => `Check ${i + 1}: ${c.label}.`), ...holdRows(d).map((h) => `Site ${h.site}: ${VERDICT[h.verdict]}`));
     else out.push("", "The result was not checked against another tree or alignment.");
   }
+  if (d.gene) {
+    const g = d.gene.parsed; if (r) out.push("");
+    out.push(`Whole-gene test: ${geneFindings(g)}.`, `Test: ${g.method}, all branches. HyPhy ${g.hyphy}. p = ${g.p}, cut-off p <= 0.05.`, ...geneCaveats(g), geneHold(d.gene)?.text ?? "This test was not repeated with another tree or alignment.");
+  }
   d.branchRuns.forEach((run, i) => {
     const { of } = runNames(run), names = (l: { name: string }[]) => l.map((b) => of.get(b.name) ?? b.name).join("; ") || "none";
-    if (r || i) out.push("");
+    if (r || d.gene || i) out.push("");
     out.push(`Branch test, run ${i + 1}: ${branchFindings(run)}.`, `Test: ${run.parsed.method}. HyPhy ${run.parsed.hyphy}. Corrected p <= 0.05.`, run.all ? `Tested: all ${testedOf(run).length} branches` : `Tested: ${names(testedOf(run))}`, `At or below the cut-off: ${names(hitsOf(run))}`, ...branchCaveats(run));
     if (run.checks?.length) out.push(branchHoldSummary(run), ...run.checks.map((c, k) => `Check ${k + 1}: ${c.label}.`), ...branchHold(run).map((h) => `${h.title}: ${BRANCH_VERDICT[h.verdict]}`));
     else out.push("This run was not checked against another tree or alignment.");
   });
-  if (!r && !d.branchRuns.length) out.push("The selection test has not been run yet.");
+  if (!hasResult(d)) out.push("The selection test has not been run yet.");
   const recomb = recombinationText(d); out.push("", `${recomb.title}. ${recomb.text}`);
   if (log.length) out.push("", "Changes made:", ...log.map((l) => `- ${l.text}`));
   return out.join("\r\n") + "\r\n";
 }
 
-/** chosen asks for branch-test files as well: a set of branch names, or null for every branch. */
-export function exportZip(d: Doc, log: LogEntry[], chosen?: ReadonlySet<string> | null) {
+/** chosen asks for files for another test than MEME: "gene", a set of branch names, or null for every branch. */
+export function exportZip(d: Doc, log: LogEntry[], chosen?: ReadonlySet<string> | "gene" | null) {
   const files: Record<string, string> = { "summary.txt": summary(d, log) };
   if (log.length) files["change_log.csv"] = logCsv(log);
   if (activeRows(d).length) {
@@ -78,8 +83,8 @@ export function exportZip(d: Doc, log: LogEntry[], chosen?: ReadonlySet<string> 
     files["tree.nwk"] = tree;
     const full = namedNewick(d, true);
     if (full !== tree) files["tree_with_support.nwk"] = full;
-    files["run_with_hyphy.txt"] = `To run the same test with HyPhy on a computer or server:\r\n\r\n1. Install HyPhy: https://hyphy.org/installation/\r\n2. Open a terminal in this folder and run:\r\n\r\n${chosen === undefined ? command(d) : `hyphy absrel --code ${getCode(d.codeId).hyphy} --alignment alignment.fasta --tree tree_branches.nwk --branches ${chosen ? "Foreground" : "All"} --output absrel.json`}\r\n\r\n3. In CodonTrail, go to the Import step, open "Already have a result from HyPhy?" and pick ${chosen === undefined ? "meme.json" : "absrel.json"}.\r\n`;
-    if (chosen !== undefined) { const names = new Map(d.seqs.map((s) => [s.id, s.name])); files["tree_branches.nwk"] = branchNewick(branchTree(d)!, chosen ?? undefined, (t) => names.get(t) ?? t) + "\n"; }
+    files["run_with_hyphy.txt"] = `To run the same test with HyPhy on a computer or server:\r\n\r\n1. Install HyPhy: https://hyphy.org/installation/\r\n2. Open a terminal in this folder and run:\r\n\r\n${chosen === undefined ? command(d) : chosen === "gene" ? `hyphy busted --code ${getCode(d.codeId).hyphy} --alignment alignment.fasta --tree tree.nwk --branches All --srv Yes --output busted.json` : `hyphy absrel --code ${getCode(d.codeId).hyphy} --alignment alignment.fasta --tree tree_branches.nwk --branches ${chosen ? "Foreground" : "All"} --output absrel.json`}\r\n\r\n3. In CodonTrail, go to the Import step, open "Already have a result from HyPhy?" and pick ${chosen === undefined ? "meme.json" : chosen === "gene" ? "busted.json" : "absrel.json"}.\r\n`;
+    if (chosen !== undefined && chosen !== "gene") { const names = new Map(d.seqs.map((s) => [s.id, s.name])); files["tree_branches.nwk"] = branchNewick(branchTree(d)!, chosen ?? undefined, (t) => names.get(t) ?? t) + "\n"; }
   }
   if (d.result) { files["meme.json"] = d.result.json; files["sites.csv"] = sitesCsv(d.result.parsed.sites, d.threshold, d.masked); }
   if (d.result?.checks?.length) {
@@ -91,6 +96,11 @@ export function exportZip(d: Doc, log: LogEntry[], chosen?: ReadonlySet<string> 
       files[`check_${i + 1}/${c.kind === "sections" ? "main_tree" : "tree"}.nwk`] = toNewick(parseNewick(c.newick), (l) => names.get(l) ?? l) + "\n";
       files[`check_${i + 1}/alignment.fasta`] = alignmentFasta({ ...d, masked: c.masked }, true);
     });
+  }
+  if (d.gene) {
+    const names = new Map(d.seqs.map((s) => [s.id, s.name]));
+    files["gene/busted.json"] = d.gene.json; files["gene/runs.csv"] = geneCsv(d.gene);
+    d.gene.checks?.forEach((c, i) => { files[`gene/check_${i + 1}/busted.json`] = c.json; files[`gene/check_${i + 1}/tree.nwk`] = toNewick(parseNewick(c.newick), (l) => names.get(l) ?? l) + "\n"; files[`gene/check_${i + 1}/alignment.fasta`] = alignmentFasta({ ...d, masked: c.masked }, true); });
   }
   d.branchRuns.forEach((run, i) => { files[`branches_run_${i + 1}/absrel.json`] = withNames(run); files[`branches_run_${i + 1}/branches.csv`] = branchCsv(run);
     if (!run.checks?.length) return;

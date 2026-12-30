@@ -25,7 +25,7 @@ export function RecombinationPanel({ test }: { test: ReturnType<typeof useTest> 
   };
   const open = async () => { try { const recombination = await savedExampleGard(doc.example as Example); edit("test", "Opened the saved recombination check for this example.", () => ({ recombination })); } catch (e) { test.run.setError(message(e)); } };
   return <section className="panel"><h2>Check for recombination first</h2>
-    <p>If parts of this gene have different histories, both tests can report false signals. This matters most for viruses, bacteria and immune genes. The check compares trees along the gene.</p>
+    <p>If parts of this gene have different histories, every test here can report false signals. This matters most for viruses, bacteria and immune genes. The check compares trees along the gene.</p>
     {test.run.error && <Notice level="stop" live title="The check didn't finish"><p>{test.run.error} Your alignment and tree are safe.</p></Notice>}
     <div className="row"><button className="btn" onClick={check}>Check for recombination</button>{saved && <button className="btn quiet" onClick={open}>Open the saved check</button>}<span className="small muted">Rough time: {roughTime(guess)}, or longer if it finds breakpoints. You can skip this, but your report will say so.</span></div></section>;
 }

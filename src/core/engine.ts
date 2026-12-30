@@ -1,5 +1,6 @@
 import { applyMask, backTranslate, type Row } from "./align";
 import { branchNewick, branchProgress, inner } from "./branches";
+import { geneProgress } from "./gene";
 import { getCode, translate } from "./codes";
 import { parseFasta, toFasta, type Seq } from "./fasta";
 import { parseMeme, readProgress, type MemeResult } from "./meme";
@@ -91,6 +92,15 @@ export function runGard(rows: Row[], masked: ReadonlySet<number>, onProgress: (p
     tool: "hyphy", args: ["LIBPATH=/hyphy", "/hyphy/TemplateBatchFiles/GARD.bf", "--type", "nucleotide", "--mode", "Faster", "--alignment", "/in.fasta", "--output", "/out.json"],
     files: { "/in.fasta": idFasta(applyMask(rows, masked)) }, outputs: ["/out.json"],
   }, (line) => { const p = gardProgress(line); if (p) onProgress(p); }), (f) => f["/out.json"]!);
+}
+
+/** Tests the whole gene with BUSTED, on every branch. The silent rate may vary between sites, which is HyPhy's default and avoids false signals. */
+export function runBusted(rows: Row[], masked: ReadonlySet<number>, newick: string, codeId: number, onProgress: (p: Progress) => void): Run<string> {
+  return then(run({
+    tool: "hyphy",
+    args: ["LIBPATH=/hyphy", "/hyphy/TemplateBatchFiles/SelectionAnalyses/BUSTED.bf", "--code", getCode(codeId).hyphy, "--alignment", "/in.fasta", "--tree", "/in.nwk", "--branches", "All", "--srv", "Yes", "--output", "/out.json"],
+    files: { "/in.fasta": idFasta(applyMask(rows, masked)), "/in.nwk": newick }, outputs: ["/out.json"],
+  }, (line) => { const p = geneProgress(line); if (p) onProgress(p); }), (f) => f["/out.json"]!);
 }
 
 /** Tests branches with aBSREL. Null means every branch. The tree comes from branchTree. */

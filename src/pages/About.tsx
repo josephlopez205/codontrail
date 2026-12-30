@@ -1,8 +1,10 @@
 import { Link, useTitle } from "../router";
 
-const TOOLS = [["HyPhy 2.5.57", "Runs the selection tests, MEME and aBSREL, and the recombination check, GARD", "MIT-style license", "/tools/hyphy/LICENSE.txt"], ["Kalign 4.0.0", "Aligns the proteins", "Apache 2.0", "/tools/kalign/LICENSE.txt"], ["FastTree 2.2.0", "Builds a tree", "GPL 2 or later", "/tools/fasttree/LICENSE.txt"]];
+const TOOLS = [["HyPhy 2.5.57", "Runs the selection tests, MEME, BUSTED and aBSREL, and the recombination check, GARD", "MIT-style license", "/tools/hyphy/LICENSE.txt"], ["Kalign 4.0.0", "Aligns the proteins", "Apache 2.0", "/tools/kalign/LICENSE.txt"], ["FastTree 2.2.0", "Builds a tree", "GPL 2 or later", "/tools/fasttree/LICENSE.txt"]];
 const PAPERS: [string, string][] = [
   ["MEME: Murrell et al. 2012. Detecting individual sites subject to episodic diversifying selection. PLoS Genetics 8:e1002764.", "https://doi.org/10.1371/journal.pgen.1002764"],
+  ["BUSTED: Murrell et al. 2015. Gene-wide identification of episodic selection. Molecular Biology and Evolution 32:1365–1371.", "https://doi.org/10.1093/molbev/msv035"],
+  ["Varying silent rates in BUSTED: Wisotsky et al. 2020. Synonymous site-to-site substitution rate variation dramatically inflates false positive rates of selection analyses: ignore at your own peril. Molecular Biology and Evolution 37:2430–2439.", "https://doi.org/10.1093/molbev/msaa037"],
   ["aBSREL: Smith et al. 2015. Less is more: an adaptive branch-site random effects model for efficient detection of episodic diversifying selection. Molecular Biology and Evolution 32:1342–1353.", "https://doi.org/10.1093/molbev/msv022"],
   ["GARD: Kosakovsky Pond et al. 2006. Automated phylogenetic detection of recombination using a genetic algorithm. Molecular Biology and Evolution 23:1891–1901.", "https://doi.org/10.1093/molbev/msl051"],
   ["HyPhy: Kosakovsky Pond et al. 2020. HyPhy 2.5. Molecular Biology and Evolution 37:295–299.", "https://doi.org/10.1093/molbev/msz197"],

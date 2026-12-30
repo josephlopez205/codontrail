@@ -5,6 +5,7 @@ import { getCode } from "./codes";
 import { alignCodons } from "./engine";
 import { parseFasta, prepare, type FastaRecord } from "./fasta";
 import { isGenBank, parseGenBank, withSources, type GbRecord, type Picked } from "./genbank";
+import { isBusted, parseBusted, type GeneRun } from "./gene";
 import { parseMeme } from "./meme";
 import { parseGard, type Recombination } from "./recombination";
 import { parseNewick } from "./tree";
@@ -41,8 +42,8 @@ async function text(path: string): Promise<string> {
   return r.text();
 }
 export const EXAMPLES = {
-  lysozyme: { title: "Primate lysozyme example", file: "lysozyme", result: "/example/meme.json", check: null, branches: null, branchCheck: null, gard: null, sequences: 7, codons: 130, date: "2026-12-29" },
-  globin: { title: "Vertebrate beta-globin example", file: "globin", result: "/example/globin-meme.json", check: "/example/globin-species-tree.json", branches: "/example/globin-absrel.json", branchCheck: "/example/globin-absrel-species-tree.json", gard: "/example/globin-gard.json", sequences: 17, codons: 144, date: "2026-12-29" },
+  lysozyme: { title: "Primate lysozyme example", file: "lysozyme", gene: "/example/busted.json", geneCheck: null, result: "/example/meme.json", check: null, branches: null, branchCheck: null, gard: null, sequences: 7, codons: 130, date: "2026-12-29" },
+  globin: { title: "Vertebrate beta-globin example", file: "globin", gene: "/example/globin-busted.json", geneCheck: "/example/globin-busted-species-tree.json", result: "/example/globin-meme.json", check: "/example/globin-species-tree.json", branches: "/example/globin-absrel.json", branchCheck: "/example/globin-absrel-species-tree.json", gard: "/example/globin-gard.json", sequences: 17, codons: 144, date: "2026-12-29" },
 } as const;
 export type Example = keyof typeof EXAMPLES;
 
@@ -64,6 +65,13 @@ export async function savedExampleBranches(which: Example): Promise<BranchRun[]>
   const [json, again] = await Promise.all([text(branches), text(branchCheck)]), run = branchRun(json, savedSettings(which)), other = branchRun(again, run.settings);
   return [{ ...run, checks: [{ kind: "tree", label: "Species tree", masked: [], newick: other.newick, json: again, parsed: other.parsed, seconds: null }] }];
 }
+/** The saved whole-gene test. Beta-globin also has a run on the accepted species tree. */
+export async function savedExampleGene(which: Example): Promise<GeneRun> {
+  const e = EXAMPLES[which], [json, extra] = await Promise.all([text(e.gene), e.geneCheck ? text(e.geneCheck) : null]), run = { json, parsed: parseBusted(json), settings: savedSettings(which) };
+  if (!extra) return run;
+  const c: { newick: string; busted: unknown } = JSON.parse(extra), again = JSON.stringify(c.busted);
+  return { ...run, checks: [{ kind: "tree", label: "Species tree", masked: [], newick: c.newick, json: again, parsed: parseBusted(again), seconds: null }] };
+}
 /** The saved recombination check, for examples that have one. */
 export async function savedExampleGard(which: Example): Promise<Recombination> {
   const json = await text(EXAMPLES[which].gard!);
@@ -80,16 +88,22 @@ export async function savedExampleResult(which: Example): Promise<NonNullable<Do
 export const isPristineExample = (d: Doc) => d.example !== false && d.codeId === 1 && !d.excluded.length && !d.dropped.length && !d.masked.length && d.treeSource === "yours" && !Object.keys(d.decisions).length;
 export async function exampleFinished(which: Example): Promise<{ doc: Doc; log: string[] }> {
   const { doc, log } = await exampleInput(which);
-  const [rows, result, branchRuns, recombination] = await Promise.all([alignCodons(doc.seqs, 1).result, savedExampleResult(which), savedExampleBranches(which), EXAMPLES[which].gard ? savedExampleGard(which) : null]);
-  return { doc: { ...withAlignment(doc, rows), result, branchRuns, recombination }, log: [...log, `Aligned ${rows.length} sequences as codons.`, "Opened the saved MEME result for this example.", ...(result.checks ? ["Opened a second saved run that uses the accepted species tree."] : []), ...(branchRuns.length ? ["Opened the saved aBSREL results for this example."] : []), ...(recombination ? ["Opened the saved recombination check for this example."] : [])] };
+  const [rows, result, gene, branchRuns, recombination] = await Promise.all([alignCodons(doc.seqs, 1).result, savedExampleResult(which), savedExampleGene(which), savedExampleBranches(which), EXAMPLES[which].gard ? savedExampleGard(which) : null]);
+  return { doc: { ...withAlignment(doc, rows), result, gene, branchRuns, recombination }, log: [...log, `Aligned ${rows.length} sequences as codons.`, "Opened the saved MEME result for this example.", "Opened the saved BUSTED result for this example.", ...(result.checks ? ["Opened a second saved run that uses the accepted species tree."] : []), ...(branchRuns.length ? ["Opened the saved aBSREL results for this example."] : []), ...(recombination ? ["Opened the saved recombination check for this example."] : [])] };
 }
 
-export const isAbsrel = (json: string) => /"info"\s*:\s*"aBSREL/.test(json);
-/** Opens a MEME or aBSREL file made elsewhere. MEME can bring its alignment. */
+const isAbsrel = (json: string) => /"info"\s*:\s*"aBSREL/.test(json);
+/** These results bring no alignment of their own, so they open at once. */
+export const standsAlone = (json: string) => isAbsrel(json) || isBusted(json);
+/** Opens a MEME, BUSTED or aBSREL file made elsewhere. MEME can bring its alignment. */
 export function fromResult(json: string, title: string, fasta?: string): { doc: Doc; log: string[] } {
   if (isAbsrel(json)) {
     const parsed = parseAbsrel(json), settings = { sequences: parsed.sequences, codons: parsed.codons, masked: 0, tree: "from the file", code: "not recorded in the file", seconds: null, date: "", origin: "file" as const };
     return { doc: { ...EMPTY, title, branchRuns: [branchRun(json, settings)] }, log: [`Opened a saved aBSREL result, ${title}.`] };
+  }
+  if (isBusted(json)) {
+    const parsed = parseBusted(json), settings = { sequences: parsed.sequences, codons: parsed.codons, masked: 0, tree: "from the file", code: "not recorded in the file", seconds: null, date: "", origin: "file" as const };
+    return { doc: { ...EMPTY, title, gene: { json, parsed, settings } }, log: [`Opened a saved BUSTED result, ${title}.`] };
   }
   const parsed = parseMeme(json);
   let rows: Doc["rows"] = null;

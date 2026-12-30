@@ -14,8 +14,9 @@ import { BranchHoldUp } from "./HoldUp";
 import { MethodsPanel } from "./Methods";
 import { RecombinationNote } from "./Recombination";
 
+export type Question = "gene" | "sites" | "branches";
 /** What the user has marked on the Test step. It outlives the step, but not the page. */
-export const plan: { question: "sites" | "branches"; all: boolean; keys: string[] } = { question: "sites", all: false, keys: [] };
+export const plan: { question: Question; all: boolean; keys: string[] } = { question: "sites", all: false, keys: [] };
 /** The same key for a branch even if the tree is rebuilt: the sequences on its far side. */
 const keyOf = (n: Node) => tips(n).map((t) => t.label).sort().join(" ");
 export const chosenNames = (tree: Node | null, keys: string[]) => (tree ? inner(tree).filter((n) => keys.includes(keyOf(n))).map((n) => n.label) : []);

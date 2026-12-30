@@ -16,7 +16,7 @@ const TREE = ".nwk,.newick,.tree,.tre,.treefile,.nex,.txt";
 const TITLE = "Does this result hold up?";
 
 /** Offers one change at a time: another tree, or another choice of masked sites. The caller runs the test. */
-function HoldPanel({ intro, checks, test, onPlan, said, seconds, guess, results, extra }: {
+export function HoldPanel({ intro, checks, test, onPlan, said, seconds, guess, results, extra }: {
   intro: string; checks: Pick<Check, "kind" | "label" | "newick">[]; test: ReturnType<typeof useTest>; onPlan: (p: Plan) => void | Promise<void>; said?: string; seconds?: number | null; guess: number; results: ReactNode; extra?: ReactNode;
 }) {
   const { doc } = useStore(), tree = useRun(), [same, setSame] = useState(""), rows = activeRows(doc), main = useMemo(() => treeState(doc).newick, [doc]), s = useMemo(() => size(doc), [doc]);

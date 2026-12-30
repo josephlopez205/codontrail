@@ -128,6 +128,7 @@ tr.on td { background: var(--blaze); color: var(--on-blaze); } tr.on .muted { co
 .grid-box { overflow: auto; position: relative; cursor: pointer; }
 .grid-box canvas { position: sticky; top: 0; left: 0; display: block; }
 .overview { height: 34px; cursor: ew-resize; touch-action: none; }
+.bar-track { fill: var(--sunken); } .bar-rest { fill: var(--plot-rest); } .bar-hit { fill: var(--hit); }
 .segmented { display: inline-flex; justify-self: start; border: 2px solid var(--control); border-radius: var(--radius-md); overflow: hidden; }
 .segmented button { font: 600 15px/20px var(--font-text); min-height: 40px; padding: 0 14px; border: 0; background: var(--sheet); color: var(--ink); cursor: pointer; }
 .segmented button[aria-pressed="true"] { background: var(--forest); color: var(--on-forest); }
